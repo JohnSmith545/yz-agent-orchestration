@@ -31,7 +31,8 @@ test('dark mode takes the design values', () => {
   assert.equal(dark['--warn'].toLowerCase(), '#f5b451')
   assert.equal(dark['--bad'].toLowerCase(), '#f38a8a')
   assert.equal(dark['--accent'].toLowerCase(), '#8b7cf6')
-  assert.equal(dark['--accent-text'].toLowerCase(), '#8b7cf6')
+  // lighter than the accent: #8b7cf6 text on a tinted accent chip over a raised card is only 4.0:1 (see below)
+  assert.equal(dark['--accent-text'].toLowerCase(), '#a397ff')
 })
 
 test('light mode takes the design values and keeps its readable status colours', () => {
@@ -66,6 +67,55 @@ test('text and muted text stay readable on the page and on a card, in both theme
       assert.ok(contrast(t['--accent-text'], t[bg]) >= 4.5, `accent text on ${bg}`)
     }
   }
+})
+
+/** `color` (#rrggbb or rgba(r,g,b,a)) laid over the opaque #rrggbb `under`, blended as the browser does: #rrggbb. */
+function over(color, under) {
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
+  const m = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(color)
+  const [top, a] = m ? [m.slice(1, 4).map(Number), Number(m[4])] : [rgb(color), 1]
+  return '#' + rgb(under).map((u, i) => Math.round(top[i] * a + u * (1 - a)).toString(16).padStart(2, '0')).join('')
+}
+/** color-mix(in srgb, `hex` `pct`%, transparent): the same colour at that alpha. */
+const mix = (hex, pct) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(',')},${pct / 100})`
+
+// Accent text also sits on tinted accent chips: on --accent-soft (.fl-chip.accent, .fl-answered b, .ln-tag,
+// .bk-tag, pre.diff .h, .sc-letter.on) and on a 14% accent mix (.st-started, .fl-env.env-dev, .ox-where.lv-dev).
+// The tint lifts the background, so the check is against the blended colour, not the bare card.
+test('accent text stays readable on an accent-soft chip over a card and a raised card, in both themes', () => {
+  for (const [name, t] of [['light', light], ['dark', dark]]) {
+    for (const bg of ['--surface', '--surface-2']) {
+      const ratio = contrast(t['--accent-text'], over(t['--accent-soft'], t[bg]))
+      assert.ok(ratio >= 4.5, `${name} accent text on accent-soft over ${bg}: ${ratio.toFixed(2)}`)
+    }
+  }
+})
+
+test('accent text stays readable on a 14% accent pill over a card, in both themes', () => {
+  for (const [name, t] of [['light', light], ['dark', dark]]) {
+    for (const bg of ['--surface', '--surface-2']) {
+      const ratio = contrast(t['--accent-text'], over(mix(t['--accent'], 14), t[bg]))
+      assert.ok(ratio >= 4.5, `${name} accent text on a 14% accent mix over ${bg}: ${ratio.toFixed(2)}`)
+    }
+  }
+})
+
+// A count or a button on a --bad fill takes its text from --accent-ink (or --bg), never a raw white: white on the
+// dark --bad #f38a8a is 2.4:1. Regression: .nt-count in orchestration.css had color #fff.
+test('text on a --bad fill uses a token and stays readable, in both themes', () => {
+  for (const [name, t] of [['light', light], ['dark', dark]]) {
+    assert.ok(contrast(t['--accent-ink'], t['--bad']) >= 4.5, `${name} accent ink on bad`)
+  }
+  const PUBLIC = path.join(HERE, '..', 'public')
+  const offenders = []
+  for (const f of fs.readdirSync(PUBLIC).filter(n => n.endsWith('.css'))) {
+    for (const [, sel, body] of fs.readFileSync(path.join(PUBLIC, f), 'utf8').matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+      if (!/background:\s*var\(--bad\)/.test(body)) continue
+      const ink = /(?:^|[;\s])color:\s*([^;]+)/.exec(body)
+      if (ink && !/^var\(--(accent-ink|bg)\)$/.test(ink[1].trim())) offenders.push(`${f}: ${sel.trim()}`)
+    }
+  }
+  assert.deepEqual(offenders, [])
 })
 
 // Dark keeps dark text on its fills: white on the dark fill #8b7cf6 is only 3.3:1, #0e0e11 on it is about 5.8:1.

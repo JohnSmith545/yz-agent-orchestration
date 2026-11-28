@@ -121,7 +121,8 @@
   --inset: rgba(255,255,255,0.04);
   --line-hi: rgba(255,255,255,0.12);
   --line-dim: rgba(255,255,255,0.2);
-  --accent-text: #8b7cf6;
+  /* lighter than the accent: #8b7cf6 text on an accent-soft chip over a raised card is only 4.0:1, this is 5.3:1 */
+  --accent-text: #a397ff;
   --accent-fill: #8b7cf6;
   --glow: rgba(139,124,246,0.85);
   --spot: rgba(139,124,246,0.09);
