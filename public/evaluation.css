@@ -7,7 +7,6 @@
   border-radius: 10px; border: 1px solid var(--line-hi); background: var(--surface-2); color: var(--ink);
 }
 .ev-tile svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.ev-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ev-title h1 { margin: 0; font-size: 18px; font-weight: 600; }
-.ev-sub { color: var(--muted); font-size: 13px; }
+/* the sentence beside the tile; no heading here, the shell's page header holds the one h1 */
+.ev-sub { margin: 0; min-width: 0; color: var(--muted); font-size: 13px; }
 .ev-grid { display: flex; flex-direction: column; gap: 16px; }

@@ -14,9 +14,11 @@
 
   function mount() {
     const section = document.getElementById('evaluationView')
+    // The flask tile and one sentence, no heading: the shell's page header already says Evaluation (h1#pageTitle),
+    // and that stays the page's ONE h1.
     section.innerHTML = `<header class="ev-head">
         <span class="ev-tile" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 3h4"/><path d="M10.5 3v5.4a6.6 6.6 0 1 0 3 0V3"/><path d="M6.2 14.5h11.6"/><path d="M10.2 17.6h.01"/><path d="M13.4 16.8h.01"/></svg></span>
-        <span class="ev-title"><h1>Evaluation</h1><span class="ev-sub">How well the pipeline works, and how far the numbers can be trusted yet</span></span>
+        <p class="ev-sub">How well the pipeline works, and how far the numbers can be trusted yet</p>
       </header>
       <div class="ev-grid">
         <section class="ev-need" id="evNeed" aria-label="Outputs still needed" data-glow></section>

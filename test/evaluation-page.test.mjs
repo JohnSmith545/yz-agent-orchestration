@@ -51,7 +51,8 @@ test('the Evaluation page mounts the three full strips', () => {
   assert.match(js, /TokenStrip\?*\.create\(/)
 })
 
-test('open mounts the strips once into their slots and refreshes them on a timer; close stops the timer', () => {
+/** evaluation-page.js in a vm with stub strips, a stub section and countable timers. */
+function page() {
   const made = []
   const refreshed = []
   const strip = name => ({ create: el => (made.push([name, el.sel]), { refresh: () => refreshed.push(name) }) })
@@ -64,7 +65,19 @@ test('open mounts the strips once into their slots and refreshes them on a timer
     setInterval: () => (timers.live.add(timers.next), timers.next++),
     clearInterval: id => timers.live.delete(id),
   })
-  const P = window.EvaluationPage
+  return { P: window.EvaluationPage, made, refreshed, section, timers }
+}
+
+test('the page header is the flask tile and a sentence, with no h1 of its own: the shell header holds the one h1', () => {
+  const { P, section } = page()
+  P.open({})
+  assert.doesNotMatch(section.innerHTML, /<h1\b/i)
+  assert.match(section.innerHTML, /<span class="ev-tile" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 3h4"\/>/)
+  assert.match(section.innerHTML, /<p class="ev-sub">How well the pipeline works, and how far the numbers can be trusted yet<\/p>/)
+})
+
+test('open mounts the strips once into their slots and refreshes them on a timer; close stops the timer', () => {
+  const { P, made, refreshed, section, timers } = page()
   P.open({})
   assert.deepEqual(made, [['score', '#evScore'], ['time', '#evTime'], ['tokens', '#evTokens']], 'EvalNeed absent: skipped, the three strips mounted')
   for (const id of ['evNeed', 'evScore', 'evTime', 'evTokens']) assert.match(section.innerHTML, new RegExp(`id="${id}"`))
