@@ -170,7 +170,7 @@ rail adds up what these turns cost.
 ## Configuration
 
 The pages sit in a rail on the left, in four groups: **Work** (Home, Flows, Tickets, Generators), **Agents**
-(Agents, Subagents, Orchestration bank, Routing), **Quality** (QA, Lessons, Learn) and **History** (Timeline,
+(Agents, Subagents, Orchestration bank, Routing), **Quality** (QA, Lessons, Learn, Evaluation) and **History** (Timeline,
 Flow archive, Glossary), with Settings at the foot (one agent's live view opens from Agents or Subagents). Pages
 refresh themselves; the Refresh button in the page header rebuilds at once.
 
@@ -232,7 +232,7 @@ mode is `:root[data-theme="dark"]`.
 
 - **The rail** (56 px, icons only): the brand mark and the Project menu, then the pages in four groups,
   Work (Home, Flows, Tickets, Generators), Agents (Agents, Subagents, Orchestration bank, Routing), Quality
-  (QA, Lessons, Learn) and History (Timeline, Flow archive, Glossary), and at the foot Ask, Alerts, Spend,
+  (QA, Lessons, Learn, Evaluation) and History (Timeline, Flow archive, Glossary), and at the foot Ask, Alerts, Spend,
   Phone on (while phone access is on), Settings and Theme. A thin line marks each group; open, the group's
   name sits on it, and a screen reader hears it as a heading. Hover it for 300 ms,
   or Tab into it, and it opens to 200 px with labels; the pin at the top keeps
