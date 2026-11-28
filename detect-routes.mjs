@@ -2,7 +2,9 @@
 // orchestration-detect.mjs), its events remembered (detect-store.mjs), and the page's one read:
 //
 //   GET /api/detected[?since=<seq>]  -> { seq, orchestrations, events }
-//     orchestrations  live ones (with agents, account and usage), then remembered offline ones (no usage)
+//     orchestrations  live ones (with agents, account and usage); then any folder this scan missed that the store
+//                     still holds online (the 30 s grace), as last scanned, so one missed scan never drops a row;
+//                     then remembered offline ones (no usage)
 //     events          new, online and offline events after `since`; none without `since`, and none for a `since`
 //                     past the current seq (detected.json was reset or broken): the page re-syncs on the seq it gets
 //
@@ -42,6 +44,7 @@ export function makeAccountCache({ read = accountFor, stat = file => fsPromises.
 export function makeDetectRoute({ scan, file, now = () => Date.now(), port, everyMs = 10_000 }) {
   let state = readState(file)
   let live = []
+  const lastLive = new Map() // key -> the orchestration as last scanned, kept while the store holds it online
   let timer = null
 
   async function tick() {
@@ -52,7 +55,9 @@ export function makeDetectRoute({ scan, file, now = () => Date.now(), port, ever
       return // a failed read is not "everything closed": keep the last list
     }
     live = list
+    for (const o of live) lastLive.set(o.key, o)
     state = step(state, live, now()).state
+    for (const key of lastLive.keys()) if (!state.seen[key]?.online) lastLive.delete(key) // offline: listed from the store
     try {
       writeState(file, state)
     } catch { /* kept in memory; written on the next tick */ }
@@ -61,11 +66,12 @@ export function makeDetectRoute({ scan, file, now = () => Date.now(), port, ever
   function body(since) {
     const seq = state?.seq || 0
     const liveKeys = new Set(live.map(o => o.key))
+    const missed = [...lastLive.values()].filter(o => !liveKeys.has(o.key) && state?.seen?.[o.key]?.online)
     const offline = Object.entries(state?.seen || {})
       .filter(([key, s]) => !liveKeys.has(key) && !s.online)
       .map(([key, s]) => ({ key, name: s.name, folder: s.folder, projectId: s.projectId, ide: s.ide, online: false, lastSeen: new Date(s.lastSeen).toISOString(), account: s.account, agents: [], busy: 0 }))
     const events = Number.isInteger(since) && since <= seq ? (state?.log || []).filter(e => e.seq > since) : []
-    return { seq, orchestrations: [...live.map(o => ({ ...o, online: true })), ...offline], events }
+    return { seq, orchestrations: [...[...live, ...missed].map(o => ({ ...o, online: true })), ...offline], events }
   }
 
   async function handle(req, res, url) {

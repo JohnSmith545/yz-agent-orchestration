@@ -84,6 +84,27 @@ test('an orchestration that went offline stays in the list, marked offline, with
   assert.ok(j.events.some(e => e.kind === 'offline' && e.key === 'odyssey'))
 })
 
+test('a folder missed by one scan stays listed online with its last live data until the grace ends', async (t) => {
+  // now moves 20 s a tick: scan 2 is 20 s after odyssey was last seen (inside the 30 s grace), scan 3 is 40 s after
+  const { route } = setup(t, [[O('flinki'), O('odyssey')], [O('flinki')], [O('flinki')]])
+  await route.tick()
+  await route.tick()
+  let j = JSON.parse((await call(route, '/api/detected?since=0')).body)
+  assert.deepEqual(j.orchestrations.map(o => o.key), ['flinki', 'odyssey'], 'the live ones first, then the one missed by this scan')
+  let od = j.orchestrations[1]
+  assert.equal(od.online, true)
+  assert.deepEqual(od.agents, [{ name: 'Master', status: 'busy' }])
+  assert.equal(od.usage.session.pct, 48)
+  assert.deepEqual(j.events, [], 'one missed scan is no event')
+  await route.tick()
+  j = JSON.parse((await call(route, '/api/detected?since=0')).body)
+  od = j.orchestrations.find(o => o.key === 'odyssey')
+  assert.equal(od.online, false)
+  assert.deepEqual(od.agents, [])
+  assert.equal(od.usage, undefined)
+  assert.equal(j.orchestrations.filter(o => o.key === 'odyssey').length, 1, 'listed once, as offline')
+})
+
 test('a request for another Host is refused', async (t) => {
   const { route } = setup(t, [[O('flinki')]])
   await route.tick()
