@@ -7,7 +7,9 @@
 //                                         draws a saved orchestration with this view, and that is a picture
 //     update({ graph, tickets, agents })  draws or patches: the boxes and arrows are built ONCE per graph and
 //                                         after that only moved and refilled, so a refresh never flickers and
-//                                         never loses focus; a new width (ResizeObserver) lays out again
+//                                         never loses focus; a new width (ResizeObserver) lays out again, and a
+//                                         canvas still wider than the box shrinks to fit it (pipeline-fit.js), so
+//                                         the box never scrolls sideways
 //     setPath({ nodes, edges, next } | null)  one ticket's route (flow-route.js highlight): what it has done
 //                                         and where it is in the accent colour, `next` (the steps still ahead)
 //                                         as a dashed accent outline, the rest dimmed
@@ -49,7 +51,10 @@
   }
 
   function create(box, { onNode = () => {}, onChip = () => {}, humanReview = false } = {}) {
-    const st = { sig: '', graph: null, rows: 0, width: 0, canvas: null, svg: null, nodes: new Map(), edges: new Map(), labels: null, labelsHtml: '', inner: new Map(), path: null, node: null, data: null }
+    const st = { sig: '', graph: null, rows: 0, width: 0, lay: null, canvas: null, svg: null, nodes: new Map(), edges: new Map(), labels: null, labelsHtml: '', inner: new Map(), path: null, node: null, data: null }
+    // the canvas can grow after a draw: the Human review box (human-review.js fit) sets the canvas height to hold
+    // itself whenever its rows change, with no draw, so the box height follows the canvas (size)
+    const grown = 'ResizeObserver' in window ? new ResizeObserver(() => size()) : null
 
     box.addEventListener('click', e => {
       const chip = e.target.closest('[data-ticket]')
@@ -73,15 +78,40 @@
       st.edges = new Map([...box.querySelectorAll('.pl-edge')].map(el => [Number(el.dataset.edge), el]))
       st.inner = new Map()
       st.width = 0
+      st.lay = null
+      grown?.disconnect()
+      grown?.observe(st.canvas)
+    }
+
+    /** The box's own padding and border, sideways and top plus bottom (the bank page's card has both, the Agents
+        page's box neither). The fit uses the width inside them, and the box height adds them back, because
+        styles.css sizes every box border-box: without them the bottom of a padded card's diagram is cut off. */
+    function frame() {
+      const cs = window.getComputedStyle?.(box)
+      const px = k => parseFloat(cs?.[k]) || 0
+      return { x: px('paddingLeft') + px('paddingRight'), y: px('paddingTop') + px('paddingBottom') + px('borderTopWidth') + px('borderBottomWidth') }
+    }
+
+    /** Fit the box, never scroll it (pipeline-fit.js): shrink a canvas wider than the box, centre a narrower one, and
+        give the box the scaled height. The canvas height is read back, not taken from the layout: the Human review
+        box sits UNDER the layout and grows the canvas to hold it, so this height includes it and never clips it.
+        A CSS transform keeps clicks on the right box (the click handler reads e.target, never offsets). */
+    function size() {
+      if (!st.canvas || !st.lay) return
+      const f = window.PipelineFit.fit(st.lay.width, parseFloat(st.canvas.style.height) || st.lay.height, st.width)
+      st.canvas.style.transform = f.scale < 1 ? `scale(${f.scale})` : ''
+      st.canvas.style.marginLeft = `${f.left}px`
+      box.style.height = `${f.height + frame().y}px`
     }
 
     /** Lay out at the box's width and move everything into place; nothing is rebuilt. */
     function draw(force) {
       if (!st.graph || !st.canvas) return
-      const width = box.clientWidth
+      const width = Math.max(0, box.clientWidth - frame().x)
       if (!width || (!force && width === st.width)) return
       st.width = width
       const lay = window.PipelineLayout.layout(st.graph, { width, rows: st.rows })
+      st.lay = lay
       st.canvas.style.width = `${lay.width}px`
       st.canvas.style.height = `${lay.height}px`
       st.canvas.dataset.dir = lay.dir
@@ -104,6 +134,7 @@
         st.labelsHtml = html
       }
       if (humanReview) window.HumanReview?.place(st.canvas, lay) // the Human review box under the diagram (human-review.js): not a node, no arrow
+      size() // after the Human review box: the canvas height it set is part of the box height
       paint()
     }
 

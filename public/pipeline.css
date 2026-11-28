@@ -10,10 +10,11 @@
 
 /* ─── the diagram ──────────────────────────────────────────────────────────── */
 
-/* It fits the width it is given (pipeline-layout.js); only five producers side by side on a phone are wider,
-   and then this box scrolls, never the page. */
-.pl-wrap { width: 100%; overflow-x: auto; overflow-y: hidden; padding: 4px 0 8px; }
-.pl-canvas { position: relative; margin: 0 auto; }
+/* It fits the width it is given (pipeline-layout.js), and when even that is wider than the box the canvas shrinks
+   to fit (pipeline-fit.js): the box never scrolls. The canvas scales from its top left corner, and draw() sets the
+   box height to the scaled height so the details under it never overlap. */
+.pl-wrap { width: 100%; overflow: hidden; position: relative; }
+.pl-canvas { position: relative; transform-origin: 0 0; }
 .pl-svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
 
 .pl-line { fill: none; stroke: var(--pl-edge); stroke-width: 1.5; transition: stroke .15s ease, opacity .15s ease; }

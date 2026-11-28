@@ -115,7 +115,7 @@ button.pm-danger:hover { background: var(--bad); color: var(--accent-ink); }
 .bk-rename .set-input { flex: 1 1 220px; }
 .bk-empty { padding: 18px; }
 .bk-back { font-size: 13px; }
-.bk-diagram { padding: 12px; overflow-x: auto; }
+.bk-diagram { padding: 12px; } /* never scrolls: .pl-wrap shrinks the diagram to fit (pipeline-fit.js) */
 .bk-agents { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .bk-agent { display: grid; gap: 6px; padding: 12px 14px; align-content: start; }
 .bk-agent:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
