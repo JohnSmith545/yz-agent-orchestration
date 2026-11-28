@@ -68,6 +68,16 @@ test('text and muted text stay readable on the page and on a card, in both theme
   }
 })
 
+// Dark keeps dark text on its fills: white on the dark fill #8b7cf6 is only 3.3:1, #0e0e11 on it is about 5.8:1.
+test('text on a filled accent button stays readable, in both themes', () => {
+  for (const [name, t] of [['light', light], ['dark', dark]]) {
+    assert.ok(contrast(t['--accent-ink'], t['--accent-fill']) >= 4.5, `${name} accent ink on accent fill`)
+  }
+  assert.equal(light['--accent-ink'].toLowerCase(), '#ffffff')
+  assert.equal(dark['--accent-ink'].toLowerCase(), '#0e0e11')
+  assert.equal(dark['--accent-fill'].toLowerCase(), '#8b7cf6')
+})
+
 test('every new token exists in both themes', () => {
   for (const name of ['--inset', '--line-hi', '--line-dim', '--accent-text', '--accent-fill', '--glow', '--spot', '--bar-lo']) {
     assert.ok(light[name], `light ${name}`)

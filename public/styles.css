@@ -115,7 +115,8 @@
   --line: rgba(255,255,255,0.075);
   --line-strong: rgba(255,255,255,0.16);
   --accent: #8b7cf6;
-  --accent-ink: #ffffff;
+  /* dark text on the dark fills: white on #8b7cf6 is 3.3:1, this is 5.8:1 (and 8:1 on --bad) */
+  --accent-ink: #0e0e11;
   --accent-soft: rgba(139,124,246,0.16);
   --inset: rgba(255,255,255,0.04);
   --line-hi: rgba(255,255,255,0.12);
