@@ -37,7 +37,7 @@
 .pm-item:hover, .pm-item:focus-visible { background: var(--surface-2); }
 .pm-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pm-item[aria-checked="true"] .pm-item-name { font-weight: 600; }
-.pm-tick { flex: none; width: 14px; height: 18px; display: grid; place-items: center; color: var(--accent); }
+.pm-tick { flex: none; width: 14px; height: 18px; display: grid; place-items: center; color: var(--accent-text); }
 .pm-tick svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .pm-item-text { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
 .pm-item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -99,12 +99,12 @@ button.pm-danger:hover { background: var(--bad); color: var(--accent-ink); }
 .bk-name a { color: inherit; text-decoration: none; }
 .bk-name a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .bk-meta { font-size: 12.5px; color: var(--muted); }
-.bk-tag { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 11.5px; font-weight: 600; }
+.bk-tag { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 11.5px; font-weight: 600; }
 .bk-summary { margin: 0; font-size: 13.5px; color: var(--ink-2); }
 .bk-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 4px; font-size: 13px; }
 /* a link that looks like the primary button: it goes to the confirmation, it changes nothing itself */
 .bk-btn {
-  margin-left: auto; padding: 5px 12px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent);
+  margin-left: auto; padding: 5px 12px; border: 1px solid var(--accent-fill); border-radius: var(--radius); background: var(--accent-fill);
   color: var(--accent-ink); font-size: 13px; font-weight: 550; line-height: 1.4; text-decoration: none;
 }
 .bk-btn:hover { filter: brightness(1.08); }

@@ -1,0 +1,77 @@
+// test/theme-tokens.test.mjs
+// The redesign's palette (design canvas 7oVMGfrSdEi8ws4JL4jtf2): exact values per theme, and text contrast held.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const css = fs.readFileSync(path.join(HERE, '..', 'public', 'styles.css'), 'utf8')
+
+/** The declarations inside the first block whose selector is exactly `sel`. */
+function block(sel) {
+  const at = css.indexOf(`${sel} {`)
+  assert.ok(at >= 0, `no ${sel} block`)
+  const body = css.slice(css.indexOf('{', at) + 1, css.indexOf('\n}', at))
+  return Object.fromEntries([...body.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)].map(m => [m[1], m[2].trim()]))
+}
+const light = block(':root')
+const dark = block(':root[data-theme="dark"]')
+
+test('dark mode takes the design values', () => {
+  assert.equal(dark['--bg'].toLowerCase(), '#0e0e11')
+  assert.equal(dark['--surface'].toLowerCase(), '#17171b')
+  assert.equal(dark['--surface-2'].toLowerCase(), '#1e1e23')
+  assert.equal(dark['--ink'].toLowerCase(), '#f2f2f4')
+  assert.equal(dark['--muted'].toLowerCase(), '#9e9eaa')
+  assert.equal(dark['--line'], 'rgba(255,255,255,0.075)')
+  assert.equal(dark['--line-hi'], 'rgba(255,255,255,0.12)')
+  assert.equal(dark['--ok'].toLowerCase(), '#3dd68c')
+  assert.equal(dark['--warn'].toLowerCase(), '#f5b451')
+  assert.equal(dark['--bad'].toLowerCase(), '#f38a8a')
+  assert.equal(dark['--accent'].toLowerCase(), '#8b7cf6')
+  assert.equal(dark['--accent-text'].toLowerCase(), '#8b7cf6')
+})
+
+test('light mode takes the design values and keeps its readable status colours', () => {
+  assert.equal(light['--bg'].toLowerCase(), '#f6f6f7')
+  assert.equal(light['--surface'].toLowerCase(), '#ffffff')
+  assert.equal(light['--surface-2'].toLowerCase(), '#f3f3f5')
+  assert.equal(light['--ink'].toLowerCase(), '#141418')
+  assert.equal(light['--muted'].toLowerCase(), '#5d5d6a')
+  assert.equal(light['--accent'].toLowerCase(), '#8b7cf6')
+  assert.equal(light['--accent-text'].toLowerCase(), '#564d99')
+  assert.equal(light['--accent-fill'].toLowerCase(), '#6a5ebb')
+  assert.equal(light['--ok'].toLowerCase(), '#1d8a4b')
+  assert.equal(light['--warn'].toLowerCase(), '#975800')
+  assert.equal(light['--bad'].toLowerCase(), '#c4322b')
+})
+
+/** WCAG relative luminance contrast of two #rrggbb colours. */
+function contrast(a, b) {
+  const lum = hex => {
+    const [r, g, b2] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b2
+  }
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p)
+  return (x + 0.05) / (y + 0.05)
+}
+
+test('text and muted text stay readable on the page and on a card, in both themes', () => {
+  for (const t of [light, dark]) {
+    for (const bg of ['--bg', '--surface', '--surface-2']) {
+      assert.ok(contrast(t['--ink'], t[bg]) >= 7, `ink on ${bg}`)
+      assert.ok(contrast(t['--muted'], t[bg]) >= 4.5, `muted on ${bg}`)
+      assert.ok(contrast(t['--accent-text'], t[bg]) >= 4.5, `accent text on ${bg}`)
+    }
+  }
+})
+
+test('every new token exists in both themes', () => {
+  for (const name of ['--inset', '--line-hi', '--line-dim', '--accent-text', '--accent-fill', '--glow', '--spot', '--bar-lo']) {
+    assert.ok(light[name], `light ${name}`)
+    assert.ok(dark[name], `dark ${name}`)
+  }
+  assert.equal(light['--radius-card'], '16px')
+})

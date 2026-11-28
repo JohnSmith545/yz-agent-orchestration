@@ -110,7 +110,7 @@ body.drawer-open { padding-right: var(--drawer-w); }
 }
 .rail-pin svg { width: 16px; height: 16px; }
 .rail-pin:hover { color: var(--ink); background: var(--surface-2); }
-.rail-pin[aria-pressed="true"] { color: var(--accent); }
+.rail-pin[aria-pressed="true"] { color: var(--accent-text); }
 #rail.open .rail-pin, #rail:has(:focus-visible) .rail-pin, .rail-pinned #rail .rail-pin { opacity: 1; pointer-events: auto; }
 .rail-pin:focus-visible { opacity: 1; } /* never an invisible focused control */
 
@@ -123,7 +123,7 @@ body.drawer-open { padding-right: var(--drawer-w); }
 #railAlerts .nt-bell svg { flex: none; box-sizing: content-box; padding: 6px; border-radius: var(--radius); transition: background-color .15s ease, transform .12s ease; }
 #railAlerts .nt-bell:hover { color: var(--ink); }
 #railAlerts .nt-bell:hover svg { background: var(--surface-2); }
-#railAlerts .nt-bell.on { color: var(--accent); }
+#railAlerts .nt-bell.on { color: var(--accent-text); }
 #railAlerts .nt-bell::after { content: "Alerts"; opacity: 0; transform: translateX(-4px); transition: opacity .15s ease, transform .15s ease; }
 #rail.open #railAlerts .nt-bell::after, #rail:has(:focus-visible) #railAlerts .nt-bell::after, .rail-pinned #rail #railAlerts .nt-bell::after { opacity: 1; transform: none; }
 #railAlerts .nt-count { top: 2px; left: 34px; right: auto; }

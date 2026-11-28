@@ -18,17 +18,19 @@
   --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
   --bg: #f6f6f7;
   --surface: #ffffff;
-  --surface-2: #f2f2f4;
+  --surface-2: #f3f3f5;
   --surface-3: #e9e9ed;
-  --ink: #1a1a1f;
+  --ink: #141418;
   --ink-2: #44444c;
-  --muted: #5c5c66;
+  --muted: #5d5d6a;
   --faint: #6e6e78;
-  --line: #e4e4e9;
+  --line: rgba(15,15,20,0.08);
   --line-strong: #cfcfd7;
-  --accent: #4a4ed4;
+  --accent: #8b7cf6;
   --accent-ink: #ffffff;
-  --accent-soft: #eeeefc;
+  --accent-soft: rgba(139,124,246,0.1);
+  --accent-text: #564d99;
+  --accent-fill: #6a5ebb;
   --ok: #1d8a4b;
   --warn: #975800;
   --bad: #c4322b;
@@ -40,21 +42,23 @@
   :root {
     color-scheme: dark;
     --bg: #0e0e11;
-    --surface: #151519;
-    --surface-2: #1b1b20;
-    --surface-3: #24242a;
-    --ink: #ececf0;
+    --surface: #17171b;
+    --surface-2: #1e1e23;
+    --surface-3: #25252b;
+    --ink: #f2f2f4;
     --ink-2: #c4c4cc;
-    --muted: #a1a1ac;
+    --muted: #9e9eaa;
     --faint: #868691;
-    --line: #25252c;
-    --line-strong: #35353e;
-    --accent: #9195ff;
-    --accent-ink: #0e0e11;
-    --accent-soft: #212246;
-    --ok: #4cc47f;
-    --warn: #e5a54a;
-    --bad: #f0756d;
+    --line: rgba(255,255,255,0.075);
+    --line-strong: rgba(255,255,255,0.16);
+    --accent: #8b7cf6;
+    --accent-ink: #ffffff;
+    --accent-soft: rgba(139,124,246,0.16);
+    --accent-text: #8b7cf6;
+    --accent-fill: #8b7cf6;
+    --ok: #3dd68c;
+    --warn: #f5b451;
+    --bad: #f38a8a;
     --idle: #6b6b75;
   }
 }
@@ -82,7 +86,7 @@ button {
   cursor: pointer; touch-action: manipulation;
 }
 button:disabled { opacity: .6; cursor: progress; }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 550; }
+button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-ink); font-weight: 550; }
 button.link { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--muted); font-size: 14px; }
 .ph-input, .ph-pin {
   width: 100%; padding: 10px 12px; font: inherit; font-size: 16px; color: var(--ink); /* 16 px: no zoom on focus */
@@ -205,7 +209,7 @@ textarea.ph-input { resize: vertical; min-height: 84px; }
 .ph-md code { padding: 1px 5px; background: var(--surface-2); border-radius: 4px; font-size: 13.5px; }
 .ph-md pre { margin: 0 0 .6em; padding: 8px 10px; background: var(--surface-2); border-radius: var(--radius); overflow-x: auto; }
 .ph-md pre code { padding: 0; background: none; white-space: pre; }
-.ph-md a { color: var(--accent); text-underline-offset: 2px; }
+.ph-md a { color: var(--accent-text); text-underline-offset: 2px; }
 
 /* Master is working…: three quiet dots (still under reduced motion, see the end of this file) */
 .ph-working { display: flex; align-items: center; gap: 10px; margin: 0; padding: 2px 6px; font-size: 14px; color: var(--muted); }
@@ -254,7 +258,7 @@ textarea.ph-compose-box { min-height: 44px; resize: none; }
 .ph-prs li + li, .ph-others li + li { border-top: 1px solid var(--line); }
 .ph-prs li { display: flex; min-width: 0; }
 .ph-prs li > * { flex: 1; min-width: 0; padding: 11px 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
-.ph-pr-link { color: var(--accent); text-decoration: none; }
+.ph-pr-link { color: var(--accent-text); text-decoration: none; }
 .ph-pr-link:active { text-decoration: underline; }
 .ph-others li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; }
 .ph-other-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
@@ -282,7 +286,7 @@ textarea.ph-compose-box { min-height: 44px; resize: none; }
 .ph-chip.t-ok .ph-chip-word { color: var(--ok); }
 .ph-more { align-self: center; font-size: 13px; color: var(--muted); }
 /* +N more is a button (phone-agents.js): a chip's height for the thumb, no fill, so it reads as an action, not a flow */
-button.ph-more { min-height: 40px; padding: 8px 12px; border: 1px dashed var(--line-strong); border-radius: 20px; background: none; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; }
+button.ph-more { min-height: 40px; padding: 8px 12px; border: 1px dashed var(--line-strong); border-radius: 20px; background: none; color: var(--accent-text); font: inherit; font-size: 13px; cursor: pointer; }
 .ph-more-pc { align-self: center; font-size: 12.5px; }
 
 /* ═══ the flow sheet: a modal bottom sheet over the tab (phone-app.js keeps the focus in it) ═══ */
@@ -317,12 +321,12 @@ button.ph-more { min-height: 40px; padding: 8px 12px; border: 1px dashed var(--l
 
 .ph-prs button.ph-pr-open {
   display: flex; align-items: center; gap: 8px; min-height: 44px; border: 0; border-radius: 0; background: none;
-  color: var(--accent); text-align: left; white-space: normal; cursor: pointer;
+  color: var(--accent-text); text-align: left; white-space: normal; cursor: pointer;
 }
 .ph-pr-open-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ph-pr-open-n { flex: none; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ph-prs .ph-pr-open::after { content: ""; flex: none; width: 7px; height: 7px; margin-right: 2px; border-right: 1.5px solid var(--faint); border-top: 1.5px solid var(--faint); transform: rotate(45deg); }
-button.ph-pr-open.is-inline { display: inline-flex; max-width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 15px; text-align: left; }
+button.ph-pr-open.is-inline { display: inline-flex; max-width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent-text); font-size: 15px; text-align: left; }
 .ph-pr-open.is-inline .ph-pr-open-title { white-space: normal; overflow-wrap: anywhere; text-decoration: underline; text-underline-offset: 2px; }
 
 .ph-sheet.is-pr .ph-sheet-body { grid-template-columns: minmax(0, 1fr); }
@@ -331,7 +335,7 @@ button.ph-pr-open.is-inline { display: inline-flex; max-width: 100%; min-height:
 .ph-pr-state.is-draft, .ph-pr-state.is-closed { background: var(--surface-3); color: var(--ink-2); }
 .ph-pr-branch { min-width: 0; overflow-wrap: anywhere; }
 .ph-pr-branch code { padding: 1px 5px; background: var(--surface-2); border-radius: 4px; font-size: 12.5px; }
-button.ph-pr-refresh { min-height: 36px; padding: 0 6px; color: var(--accent); font-size: 13.5px; }
+button.ph-pr-refresh { min-height: 36px; padding: 0 6px; color: var(--accent-text); font-size: 13.5px; }
 .ph-pr-problem { color: var(--warn); }
 
 .ph-pr-checks { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 15px; overflow-wrap: anywhere; }
@@ -370,7 +374,7 @@ button.ph-pr-file {
 .ph-ln { display: block; padding: 0 10px; color: var(--ink-2); }
 .ph-ln.is-add { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ink); }
 .ph-ln.is-del { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--ink); }
-.ph-ln.is-hunk { color: var(--accent); }
+.ph-ln.is-hunk { color: var(--accent-text); }
 .ph-ln.is-note { color: var(--faint); font-style: italic; }
 
 .ph-convo { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
@@ -382,7 +386,7 @@ button.ph-pr-file {
   display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 18px; font: inherit; font-size: 15px;
   color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); text-decoration: none; cursor: pointer;
 }
-.ph-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 550; }
+.ph-btn.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-ink); font-weight: 550; }
 .ph-pr-foot { margin-top: 6px; }
 .ph-pr-foot > * { flex: 1 1 140px; }
 
@@ -412,7 +416,7 @@ button.ph-pr-file {
 /* the count sits at the tab's top right corner, so the label keeps its whole width */
 .ph-badge {
   position: absolute; top: 4px; right: 6px; min-width: 18px; height: 16px; padding: 0 5px; border-radius: 8px;
-  background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 650; line-height: 16px; text-align: center;
+  background: var(--accent-fill); color: var(--accent-ink); font-size: 11px; font-weight: 650; line-height: 16px; text-align: center;
 }
 
 @media (max-width: 370px) {
