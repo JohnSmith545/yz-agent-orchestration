@@ -1,0 +1,79 @@
+// test/evaluation-page.test.mjs
+// The Evaluation page (#/evaluation): its rail link with the flask icon in the Quality group, its view in the shell,
+// and the full Pipeline score, time and tokens strips living there.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import vm from 'node:vm'
+import { fileURLToPath } from 'node:url'
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const read = f => fs.readFileSync(path.join(HERE, '..', 'public', f), 'utf8')
+const FLASK = ['M10 3h4', 'M10.5 3v5.4a6.6 6.6 0 1 0 3 0V3', 'M6.2 14.5h11.6', 'M10.2 17.6h.01', 'M13.4 16.8h.01']
+
+function withShell() {
+  const window = {}
+  const ctx = { window, console: { warn: () => {} } }
+  vm.runInNewContext(read('rail-groups.js'), ctx)
+  vm.runInNewContext(read('shell.js'), ctx)
+  return { R: window.RailGroups, Shell: window.Shell }
+}
+
+test('Evaluation has one rail link, in Quality after Learn, drawn as a flask', () => {
+  const { R } = withShell()
+  const quality = R.groups().find(g => g.id === 'quality')
+  const views = quality.entries.map(e => e.view)
+  assert.equal(views.at(-1), 'evaluation')
+  assert.equal(views[views.indexOf('evaluation') - 1], 'learn')
+  const link = R.linkFor('evaluation')
+  assert.equal(link.href, '#/evaluation')
+  assert.equal(link.label, 'Evaluation')
+  for (const d of FLASK) assert.ok(link.icon.includes(`d="${d}"`), `flask path ${d}`)
+})
+
+test('the shell routes #/evaluation', () => {
+  const { Shell } = withShell()
+  assert.ok(Shell.views.includes('evaluation'))
+})
+
+test('the page has its section, its stylesheet and its script', () => {
+  const html = read('index.html')
+  assert.match(html, /<section id="evaluationView" aria-label="Evaluation" hidden><\/section>/)
+  assert.match(html, /<link rel="stylesheet" href="evaluation.css">/)
+  assert.ok(html.indexOf('evaluation-page.js') > html.indexOf('token-strip.js'), 'after the strips it mounts')
+})
+
+test('the Evaluation page mounts the three full strips', () => {
+  const js = read('evaluation-page.js')
+  assert.match(js, /ScoreStrip\?*\.create\(/)
+  assert.match(js, /TimeStrip\?*\.create\(/)
+  assert.match(js, /TokenStrip\?*\.create\(/)
+})
+
+test('open mounts the strips once into their slots and refreshes them on a timer; close stops the timer', () => {
+  const made = []
+  const refreshed = []
+  const strip = name => ({ create: el => (made.push([name, el.sel]), { refresh: () => refreshed.push(name) }) })
+  const section = { innerHTML: '', querySelector: sel => ({ sel }) }
+  const timers = { live: new Set(), next: 1 }
+  const window = { ScoreStrip: strip('score'), TimeStrip: strip('time'), TokenStrip: strip('tokens') }
+  vm.runInNewContext(read('evaluation-page.js'), {
+    window,
+    document: { getElementById: id => (id === 'evaluationView' ? section : null) },
+    setInterval: () => (timers.live.add(timers.next), timers.next++),
+    clearInterval: id => timers.live.delete(id),
+  })
+  const P = window.EvaluationPage
+  P.open({})
+  assert.deepEqual(made, [['score', '#evScore'], ['time', '#evTime'], ['tokens', '#evTokens']], 'EvalNeed absent: skipped, the three strips mounted')
+  for (const id of ['evNeed', 'evScore', 'evTime', 'evTokens']) assert.match(section.innerHTML, new RegExp(`id="${id}"`))
+  assert.deepEqual(refreshed, ['score', 'time', 'tokens'])
+  assert.equal(timers.live.size, 1)
+  P.open({})
+  assert.equal(made.length, 3, 'a second open does not mount again')
+  assert.equal(refreshed.length, 6, 'but it refreshes again')
+  assert.equal(timers.live.size, 1, 'one timer, never two')
+  P.close()
+  assert.equal(timers.live.size, 0)
+})

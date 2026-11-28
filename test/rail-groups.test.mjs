@@ -1,6 +1,6 @@
 // Tests for the grouped rail (public/rail-groups.js): ONE definition decides which page sits in which group and in
 // what order, and a feature adds its link by name through RailGroups.add, never by appending HTML to the end of the
-// rail. The shell (public/shell.js) registers the links of the later features (the bank, Routing, Lessons, Learn)
+// rail. The shell (public/shell.js) registers the links of the later features (the bank, Routing, Lessons, Learn, Evaluation)
 // through it and draws the rail from it. Browser scripts in a vm with a bare window: only the pure halves run.
 
 import { test } from 'node:test'
@@ -43,7 +43,7 @@ test('the rail has four groups in order, Work, Agents, Quality and History, each
   assert.deepEqual(groups.map(views), [
     ['home', 'flows', 'tickets', 'script'],
     ['agents', 'subagents', 'bank', 'routing'],
-    ['qa', 'lessons', 'learn'],
+    ['qa', 'lessons', 'learn', 'evaluation'],
     ['timeline', 'archive', 'glossary'],
   ])
   assert.deepEqual(warnings, [], 'the shell registers its links without a warning')
@@ -51,7 +51,7 @@ test('the rail has four groups in order, Work, Agents, Quality and History, each
 
 test('every page keeps its address, its name and an icon', () => {
   const { R, Shell } = withShell()
-  const want = { home: '#/home', flows: '#/flows', tickets: '#/tickets', script: '#/generators', agents: '#/agents', subagents: '#/subagents', bank: '#/bank', routing: '#/routing', qa: '#/qa', lessons: '#/lessons', learn: '#/learn', timeline: '#/timeline', archive: '#/archive', glossary: '#/glossary', settings: '#/settings' }
+  const want = { home: '#/home', flows: '#/flows', tickets: '#/tickets', script: '#/generators', agents: '#/agents', subagents: '#/subagents', bank: '#/bank', routing: '#/routing', qa: '#/qa', lessons: '#/lessons', learn: '#/learn', evaluation: '#/evaluation', timeline: '#/timeline', archive: '#/archive', glossary: '#/glossary', settings: '#/settings' }
   for (const [view, href] of Object.entries(want)) {
     const e = R.linkFor(view)
     assert.equal(e?.href, href, view)
@@ -188,7 +188,7 @@ test('the shell draws the rail from RailGroups and appends no link of its own', 
   const shell = read('shell.js')
   assert.match(shell, /<nav class="rail-nav" aria-label="Pages">\$\{R\.navHtml\(R\.groups\(\)\)\}<\/nav>/)
   assert.doesNotMatch(shell, /insertAdjacentHTML/, 'nothing is appended to the rail after it is drawn')
-  for (const [view, group, after] of [['bank', 'agents', 'subagents'], ['routing', 'agents', 'bank'], ['lessons', 'quality', 'qa'], ['learn', 'quality', 'lessons']]) {
+  for (const [view, group, after] of [['bank', 'agents', 'subagents'], ['routing', 'agents', 'bank'], ['lessons', 'quality', 'qa'], ['learn', 'quality', 'lessons'], ['evaluation', 'quality', 'learn']]) {
     assert.match(shell, new RegExp(`RailGroups\\?\\.add\\('${group}', \\{ view: '${view}'[^\\n]*\\{ after: '${after}' \\}\\)`), view)
   }
 })
