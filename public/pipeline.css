@@ -12,8 +12,11 @@
 
 /* It fits the width it is given (pipeline-layout.js), and when even that is wider than the box the canvas shrinks
    to fit (pipeline-fit.js): the box never scrolls. The canvas scales from its top left corner, and draw() sets the
-   box height to the scaled height so the details under it never overlap. */
-.pl-wrap { width: 100%; overflow: hidden; position: relative; }
+   box height to the scaled height so the details under it never overlap. Clip, not just hidden: the browser counts
+   the canvas at its UNSCALED size for scrolling, so a hidden box could still be scrolled (scrollIntoView from the
+   Human review link did, and hid the top of the diagram); hidden stays as the fallback where clip is not known.
+   The padding is the spacing the diagram always had; draw() adds it to the box height (pipeline-view.js frame). */
+.pl-wrap { width: 100%; overflow: hidden; overflow: clip; position: relative; padding: 4px 0 8px; }
 .pl-canvas { position: relative; transform-origin: 0 0; }
 .pl-svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
 

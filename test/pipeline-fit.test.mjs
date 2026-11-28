@@ -37,11 +37,23 @@ test('the box no longer scrolls sideways', () => {
   assert.match(css, /\.pl-canvas\s*\{[^}]*transform-origin:\s*0 0/)
 })
 
+test('the box is not a scroll container at all: overflow clip, with hidden as the fallback', () => {
+  // the browser counts a scaled canvas at its UNSCALED size for scrolling, so under overflow hidden the box could
+  // still be scrolled: HumanReview.show() (#/agents?human) runs scrollIntoView, which left the top of the diagram
+  // hidden at 380 px with no way to scroll it back. overflow clip makes the box impossible to scroll.
+  const wrap = read('pipeline.css').match(/\.pl-wrap\s*\{([^}]*)\}/)[1]
+  assert.match(wrap, /overflow:\s*hidden;\s*overflow:\s*clip/, 'clip after hidden, so it wins where supported')
+})
+
+test('the box keeps the spacing the diagram had: 4 px above, 8 px below', () => {
+  assert.match(read('pipeline.css').match(/\.pl-wrap\s*\{([^}]*)\}/)[1], /padding:\s*4px 0 8px/)
+})
+
 test('the bank page diagram card (also a .pl-wrap) does not turn the sideways scroll back on', () => {
   // the browser counts a scaled canvas at its unscaled width for scrolling: overflow-x auto would show a scrollbar
   // over empty space, and the bar would cover the bottom of the diagram under the height draw() sets
   const bank = read('projects.css').match(/\.bk-diagram\s*\{([^}]*)\}/)[1]
-  assert.doesNotMatch(bank, /overflow/)
+  assert.doesNotMatch(bank, /overflow(-x)?\s*:\s*(auto|scroll)/)
 })
 
 test('draw() uses the fit', () => {
@@ -103,6 +115,14 @@ test('when the Human review box grows later (new rows on a poll), the box height
   canvas.style.height = '1000px' // human-review.js fit() after paintBox(), with no draw()
   resize(canvas)
   assert.equal(box.style.height, '625px')
+})
+
+test('the Agents page box padding (4 px above, 8 px below) is in its height, so the scaled diagram is never cut off', () => {
+  const frame = { paddingLeft: '0px', paddingRight: '0px', paddingTop: '4px', paddingBottom: '8px', borderTopWidth: '0px', borderBottomWidth: '0px' }
+  const { box, canvas, widths } = view({ lay: { width: 1600, height: 600 }, clientWidth: 1000, frame })
+  assert.equal(widths.at(-1), 1000) // no sideways padding: the full width
+  assert.equal(canvas.style.transform, 'scale(0.625)')
+  assert.equal(box.style.height, '387px') // 600 * 0.625 = 375, plus 4 + 8: styles.css sizes every box border-box
 })
 
 test('a box with padding and a border (the bank page card) fits inside them and keeps them in its height', () => {
