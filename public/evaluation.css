@@ -10,3 +10,28 @@
 /* the sentence beside the tile; no heading here, the shell's page header holds the one h1 */
 .ev-sub { margin: 0; min-width: 0; color: var(--muted); font-size: 13px; }
 .ev-grid { display: flex; flex-direction: column; gap: 16px; }
+
+/* Outputs still needed: one card, a margin switch, the big number, then a row per score with a ring or a check. */
+.ev-need { position: relative; border-radius: var(--radius-card); border: 1px solid var(--line); background: var(--surface); overflow: hidden; }
+.ev-need-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.ev-need-title { display: flex; flex-direction: column; gap: 2px; }
+.ev-need-title b { font-weight: 600; font-size: 14.5px; }
+.ev-need-title span { color: var(--muted); font: 12px var(--mono); }
+.ev-margins { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--inset); }
+.ev-margin { height: 30px; min-width: 50px; padding: 0 10px; border: 0; border-radius: 8px; font: 12px var(--mono); background: transparent; color: var(--muted); cursor: pointer; }
+.ev-margin[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
+.ev-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; padding: 16px 18px 6px; color: var(--muted); }
+.ev-num { font-size: 48px; font-weight: 600; letter-spacing: -.03em; line-height: 1; color: var(--ink); }
+.ev-why { margin: 0; padding: 0 18px 12px; color: var(--muted); line-height: 1.5; }
+.ev-rows { list-style: none; margin: 0 18px 16px; padding: 4px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--inset); }
+.ev-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 48px; }
+.ev-name { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-weight: 500; }
+.ev-bar { height: 4px; border-radius: 99px; background: var(--bar-lo); overflow: hidden; }
+.ev-bar > span { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+.ev-bar > span.full { background: var(--ink); }
+.ev-count { font: 12px var(--mono); color: var(--muted); text-align: right; }
+.ev-ring { width: 19px; height: 19px; fill: none; stroke-width: 1.6; }
+.ev-ring circle { stroke: var(--line-dim); }
+.ev-ring .ev-arc { stroke: var(--ink); stroke-linecap: round; }
+.ev-done { width: 19px; height: 19px; border-radius: 50%; background: var(--ink); display: grid; place-items: center; }
+.ev-done svg { width: 11px; height: 11px; fill: none; stroke: var(--surface); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
