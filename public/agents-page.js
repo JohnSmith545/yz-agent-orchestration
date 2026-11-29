@@ -70,6 +70,7 @@
     <div class="pl-prs" id="plPrs" data-prl hidden></div>
     <div class="pl-page">
       <div class="pl-main">
+        <section class="oc-row" id="plOrchs" aria-label="Orchestrations on this machine" hidden></section>
         <div class="psc" id="plScore"></div>
         <div class="psc ptm" id="plTime"></div>
         <div class="psc ptk" id="plTokens"></div>
@@ -91,6 +92,8 @@
     time = window.TimeStrip?.create(section.querySelector('#plTime')) || null
     // Pipeline tokens under that (token-strip.js), on the same switch and cadence
     tokens = window.TokenStrip?.create(section.querySelector('#plTokens')) || null
+    // every orchestration on this machine, side by side (orch-cards.js, fed by detect-watch.js)
+    window.OrchCards?.create(section.querySelector('#plOrchs'))
     // the line over the diagram (completed-view.js fills it), and a sign-off re-reads the pipeline: the flow leaves it
     window.CompletedView?.paint(section)
     window.PredictAlerts?.paint(section) // the Alerts line at the top of the page (predict-alerts.js)

@@ -146,7 +146,8 @@ test('wired in: the scripts after app.js, the stylesheet, npm run check, and the
   const pkg = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'package.json'), 'utf8'))
   for (const f of ['score.mjs', 'score-routes.mjs', 'public/score-view.js', 'public/score-strip.js']) assert.match(pkg.checkList, new RegExp(`node --check ${f.replace('.', '\\.')}`), f)
   const page = read('agents-page.js')
-  assert.match(page, /<div class="pl-main">\s*<div class="psc" id="plScore"><\/div>/)
+  // first in the main column, after only the row of orchestration cards (orch-cards.js, hidden while there is none)
+  assert.match(page, /<div class="pl-main">\s*(?:<section class="oc-row" id="plOrchs"[^>]*><\/section>\s*)?<div class="psc" id="plScore"><\/div>/)
   assert.match(page, /ScoreStrip/)
 })
 

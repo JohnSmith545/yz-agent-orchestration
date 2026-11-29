@@ -360,3 +360,107 @@ test('detect-add.js loads before detect-watch.js, detect.css after projects.css,
   assert.match(pkg.checkList, /node --check public\/detect-add\.js/)
   assert.match(read('project-menu.js'), /window\.ProjectMenu\.switchTo = switchTo/)
 })
+
+// ═══ orch-cards.js ═══
+
+test('one card per orchestration: this dashboard first, its account, agents with busy dots, offline ones dimmed', () => {
+  const C = load('orch-cards.js').OrchCards
+  const html = C.cardsHtml([
+    { key: 'f', name: 'Flinki', current: true, projectId: 'flinki-v2', online: true, ide: 'Antigravity', agents: [{ name: 'Master', status: 'busy' }, { name: 'QA', status: 'idle' }], busy: 1, account: { name: 'Me', email: 'me@x.com' } },
+    { key: 'o', name: 'Odyssey', current: false, projectId: null, online: true, ide: 'Antigravity', agents: [{ name: 'Master', status: 'idle' }], busy: 0, account: { name: 'Two', email: 'two@x.com' } },
+    { key: 'z', name: 'Old <b>', current: false, projectId: 'old', online: false, lastSeen: '2026-11-27T10:00:00.000Z', agents: [], busy: 0, account: null },
+  ])
+  assert.ok(html.indexOf('Flinki') < html.indexOf('Odyssey'))
+  assert.match(html, /This dashboard/)
+  assert.match(html, /data-usage-key="f"/)
+  assert.match(html, /class="oc-dot busy"/)
+  assert.match(html, /data-oc-add="o"/)
+  assert.match(html, /data-oc-switch="old"/)
+  assert.match(html, /class="oc-card offline"/)
+  assert.ok(!html.includes('<b>'))
+})
+
+test('an offline card says for how long in the one short form (Shell.ago), and just offline with no readable time', () => {
+  const C = load('shell.js', 'orch-cards.js').OrchCards
+  const card = lastSeen => C.cardsHtml([{ key: 'z', name: 'Old', online: false, lastSeen, agents: [] }])
+  assert.match(card(new Date(Date.now() - 3 * 86400_000 - 60_000).toISOString()), /<span class="oc-state">offline · 3d<\/span>/)
+  assert.match(card(undefined), /<span class="oc-state">offline<\/span>/)
+  assert.match(card('not a time'), /<span class="oc-state">offline<\/span>/)
+})
+
+test('no orchestration running: no row at all', () => {
+  assert.equal(load('orch-cards.js').OrchCards.cardsHtml([]), '')
+})
+
+test('the Agents page has the row above its brief', () => {
+  const js = read('agents-page.js')
+  assert.match(js, /id="plOrchs"/)
+  assert.match(js, /OrchCards\?*\.create\(/)
+})
+
+test('the row is the first thing in the Agents page main column, hidden until there is a card', () => {
+  assert.match(read('agents-page.js'), /<div class="pl-main">\s*<section class="oc-row" id="plOrchs" aria-label="Orchestrations on this machine" hidden><\/section>/)
+})
+
+/**
+ * orch-cards.js create() on a stand-in page: a row element that records its html and hidden flag and takes one
+ * click listener, a document that records its listeners, DetectWatch.last() answering `first`, DetectAdd and
+ * ProjectMenu that record what they were asked to open or switch to, and click(attr, value) for a button press.
+ */
+function cardsPage({ first, projects = [] }) {
+  const listeners = {}
+  const document = {
+    addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
+    dispatchEvent: ev => { for (const fn of listeners[ev.type] || []) fn(ev); return true },
+  }
+  const seen = { opened: [], switched: [] }
+  let onClick = null
+  const el = { innerHTML: '', hidden: true, addEventListener: (type, fn) => { if (type === 'click') onClick = fn } }
+  const window = {
+    document,
+    DetectWatch: { last: () => first },
+    DetectAdd: { open: o => seen.opened.push(o?.key) },
+    ProjectMenu: { data: () => ({ projects }), switchTo: p => seen.switched.push(p.id) },
+  }
+  vm.runInContext(read('orch-cards.js'), vm.createContext({ window, document }))
+  window.OrchCards.create(el)
+  const detected = orchestrations => document.dispatchEvent({ type: 'detected', detail: { orchestrations, seq: 1 } })
+  const click = (attr, value) => onClick({ target: { closest: sel => (sel === `[data-${attr}]` ? { dataset: { [attr.replace(/-(\w)/g, (_, c) => c.toUpperCase())]: value } } : null) } })
+  return { el, seen, detected, click }
+}
+
+test('the row paints the last poll at once, redraws on every detected event, and hides when nothing is running', () => {
+  const odyssey = { key: 'c:/w/odyssey', name: 'Odyssey', projectId: null, online: true, agents: [] }
+  const page = cardsPage({ first: { orchestrations: [odyssey], seq: 1 } })
+  assert.match(page.el.innerHTML, /Odyssey/)
+  assert.equal(page.el.hidden, false)
+  page.detected([{ ...odyssey, name: 'Odyssey Two' }])
+  assert.match(page.el.innerHTML, /Odyssey Two/)
+  page.detected([])
+  assert.equal(page.el.innerHTML, '')
+  assert.equal(page.el.hidden, true)
+})
+
+test('Add as project opens the dialog for that orchestration; Switch switches only to a project the menu knows', () => {
+  const odyssey = { key: 'c:/w/odyssey', name: 'Odyssey', projectId: null, online: true, agents: [] }
+  const old = { key: 'c:/w/old', name: 'Old', projectId: 'old', online: false, agents: [] }
+  const page = cardsPage({ first: { orchestrations: [odyssey, old], seq: 1 }, projects: [{ id: 'old', name: 'Old' }] })
+  page.click('oc-add', odyssey.key)
+  assert.deepEqual(page.seen.opened, [odyssey.key])
+  page.click('oc-switch', 'old')
+  assert.deepEqual(page.seen.switched, ['old'])
+  page.click('oc-switch', 'gone') // not a project the menu read: nothing to switch to
+  page.click('oc-name', 'x') // the name only opens the usage card (project-usage.js)
+  assert.deepEqual(page.seen.switched, ['old'])
+  assert.deepEqual(page.seen.opened, [odyssey.key])
+})
+
+test('orch-cards.js loads right after detect-watch.js and is in npm run check; detect.css uses only tokens styles.css defines', () => {
+  assert.match(read('index.html'), /<script src="detect-watch\.js"><\/script>\r?\n<script src="orch-cards\.js"><\/script>/)
+  const pkg = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'package.json'), 'utf8'))
+  assert.match(pkg.checkList, /node --check public\/orch-cards\.js/)
+  const css = read('detect.css')
+  assert.match(css, /\.oc-sr \{/)
+  const defined = new Set(read('styles.css').match(/--[a-z0-9-]+(?=\s*:)/g))
+  for (const [, token] of css.matchAll(/var\((--[a-z0-9-]+)/g)) assert.ok(defined.has(token), `${token} is defined in styles.css`)
+})

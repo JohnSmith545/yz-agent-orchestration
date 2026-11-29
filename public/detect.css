@@ -13,3 +13,25 @@
 .dt-note { margin: 0; font-size: 12.5px; color: var(--muted); }
 .dt-error { margin: 0; color: var(--bad); font-size: 13px; }
 .dt-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ─── The orchestration cards (orch-cards.js): a row that wraps, one column on a phone ────────────────────── */
+
+.oc-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.oc-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); }
+.oc-card.current { border-color: var(--line-strong); }
+.oc-card.offline { opacity: .6; }
+.oc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.oc-name { all: unset; cursor: default; font-weight: 600; font-size: 14.5px; border-radius: var(--radius); }
+.oc-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* a long folder name or email wraps inside the card instead of pushing past it */
+.oc-name, .oc-meta > span { min-width: 0; overflow-wrap: anywhere; }
+.oc-tag { font: 11.5px var(--mono); color: var(--muted); white-space: nowrap; }
+.oc-act { font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.oc-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font: 12px var(--mono); color: var(--muted); }
+.oc-state.on { color: var(--ok); }
+.oc-agents { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; }
+.oc-agents li { display: inline-flex; align-items: center; gap: 6px; }
+.oc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--idle); }
+.oc-dot.busy { background: var(--ok); }
+/* read out, not shown: the dot colour said as a word */
+.oc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
