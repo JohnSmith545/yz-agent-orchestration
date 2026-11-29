@@ -99,18 +99,19 @@ test('the Add as project button is plain data, so the alerts history copy keeps 
 
 /**
  * detect-watch.js with a stand-in page: a document that records its listeners, fetch answering `answers` in turn
- * (the last one again after that; with `hold`, each answer waits for release()), localStorage holding `stored` (or
- * throwing on every call), Notifier and DetectAdd that record their calls, and tick() for the 10 s interval.
+ * (the last one again after that; with `hold`, each answer waits for release(); with `hang`, it never answers and
+ * only an abort of its signal ends it, as a real fetch), localStorage holding `stored` (or throwing on every call),
+ * Notifier and DetectAdd that record their calls, timers the test fires itself, and tick() for the 10 s interval.
  */
 const settle = () => new Promise(r => setTimeout(r, 0))
 const minutesAgo = min => new Date(Date.now() - min * 60_000).toISOString()
-async function watchPage({ answers, stored = null, blocked = false, hold = false }) {
+async function watchPage({ answers, stored = null, blocked = false, hold = false, hang = false }) {
   const listeners = {}
   const document = {
     addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
     dispatchEvent: ev => { for (const fn of listeners[ev.type] || []) fn(ev); return true },
   }
-  const seen = { urls: [], toasts: [], desktops: [], opened: [], detected: [], saved: {} }
+  const seen = { urls: [], signals: [], timers: [], toasts: [], desktops: [], opened: [], detected: [], saved: {} }
   document.addEventListener('detected', e => seen.detected.push(plain(e.detail)))
   const window = {
     document,
@@ -130,13 +131,18 @@ async function watchPage({ answers, stored = null, blocked = false, hold = false
     window,
     document,
     localStorage: storage,
-    fetch: url => {
+    fetch: (url, init) => {
       const answer = answers[Math.min(seen.urls.length, answers.length - 1)]
       seen.urls.push(url)
+      seen.signals.push(init?.signal)
       const reply = { ok: true, json: async () => answer }
+      if (hang) return new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(new Error('aborted'))))
       return hold ? new Promise(r => { waiting = () => r(reply) }) : Promise.resolve(reply)
     },
     setInterval: fn => { interval = fn; return 0 },
+    setTimeout: (fn, ms) => { const t = { fn, ms, cleared: false }; seen.timers.push(t); return t },
+    clearTimeout: t => { if (t) t.cleared = true },
+    AbortController,
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail } },
   })
   vm.runInContext(read('detect-watch.js'), ctx)
@@ -159,6 +165,8 @@ test('a poll shows each event after the remembered one, sends detected, and the 
     }],
   })
   assert.deepEqual(seen.urls, ['/api/detected?since=4'])
+  assert.ok(seen.signals[0], 'the fetch can be aborted')
+  assert.ok(seen.timers.length === 1 && seen.timers[0].cleared, 'its timeout is cleared once the poll answered')
   assert.deepEqual(seen.detected.map(d => d.seq), [6])
   assert.equal(seen.saved['detect.seenSeq'], '6')
   assert.equal(seen.toasts.length, 2)
@@ -230,6 +238,21 @@ test('a tick while a poll is still waiting on the server fetches nothing', async
   await page.release()
   await page.tick()
   assert.equal(page.seen.urls.length, 2, 'once it answered, the next tick polls again')
+})
+
+test('a poll the server never answers is aborted after 8 seconds, and the next tick fetches again', async () => {
+  const page = await watchPage({ hang: true, answers: [{ seq: 1, orchestrations: [], events: [] }] })
+  assert.equal(page.seen.urls.length, 1)
+  const [timer] = page.seen.timers
+  assert.equal(timer.ms, 8000)
+  await page.tick()
+  assert.equal(page.seen.urls.length, 1, 'still in flight: the tick skips')
+  timer.fn() // eight seconds pass
+  await settle()
+  assert.equal(page.seen.signals[0].aborted, true, 'the hung request is aborted')
+  assert.equal(timer.cleared, true, 'and its timer cleared')
+  await page.tick()
+  assert.equal(page.seen.urls.length, 2, 'the in-flight flag cleared, so detection goes on')
 })
 
 test('detect-watch.js loads right after notify.js and is in npm run check', () => {

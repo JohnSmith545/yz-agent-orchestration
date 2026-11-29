@@ -21,6 +21,7 @@
 //   DOM:  DetectWatch.last() -> the last { orchestrations, seq } read
 (() => {
   const POLL_MS = 10_000
+  const TIMEOUT_MS = 8_000 // under POLL_MS, so a request that never answers gives way before the next tick
   const RECENT_MS = 10 * 60_000
   const KEY = 'detect.seenSeq'
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
@@ -75,7 +76,9 @@
     try { localStorage.setItem(KEY, String(seq)) } catch { /* kept for this page only */ }
   }
 
-  // a poll still waiting on the server makes the next tick skip, so two never overlap (and never toast twice)
+  // A poll still waiting on the server makes the next tick skip, so two never overlap (and never toast twice).
+  // ⚠️ The flag clears in a finally and the fetch is aborted after TIMEOUT_MS, so ONE request that never answers
+  // cannot stop detection for the rest of the session.
   let polling = false
   async function poll() {
     if (polling) return
@@ -88,13 +91,18 @@
   }
   async function pollOnce() {
     const since = remembered()
+    const ctl = new AbortController()
+    const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS)
     let j
     try {
-      const r = await fetch(since === null ? '/api/detected' : `/api/detected?since=${since}`)
+      const r = await fetch(since === null ? '/api/detected' : `/api/detected?since=${since}`, { signal: ctl.signal })
       if (!r.ok) return
       j = await r.json()
     } catch {
-      return
+      return // offline, a bad answer, or the timeout: the next tick tries again
+    } finally {
+      clearTimeout(timer)
+      ctl.abort() // answered or not, nothing stays attached to this request
     }
     latest = { orchestrations: j.orchestrations || [], seq: j.seq || 0 }
     document.dispatchEvent(new CustomEvent('detected', { detail: latest }))
