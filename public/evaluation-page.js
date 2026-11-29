@@ -9,6 +9,7 @@
 (() => {
   const REFRESH_MS = 60_000
   let mounted = false
+  let showing = false
   let parts = []
   let timer = null
 
@@ -32,6 +33,9 @@
       window.TimeStrip?.create(section.querySelector('#evTime')),
       window.TokenStrip?.create(section.querySelector('#evTokens')),
     ].filter(Boolean)
+    // The header's Refresh reads every part again while this page shows (as subagents-page.js does). Wired here,
+    // once: before the first open there is nothing to refresh.
+    document.getElementById('refresh')?.addEventListener('click', () => showing && refresh())
     mounted = true
   }
 
@@ -40,11 +44,13 @@
   window.EvaluationPage = {
     open() {
       if (!mounted) mount()
+      showing = true
       refresh()
       clearInterval(timer)
       timer = setInterval(refresh, REFRESH_MS)
     },
     close() {
+      showing = false
       clearInterval(timer)
       timer = null
     },

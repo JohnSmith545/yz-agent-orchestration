@@ -51,21 +51,24 @@ test('the Evaluation page mounts the three full strips', () => {
   assert.match(js, /TokenStrip\?*\.create\(/)
 })
 
-/** evaluation-page.js in a vm with stub strips, a stub section and countable timers. */
-function page() {
+/** evaluation-page.js in a vm with stub strips, a stub section, the header Refresh button and countable timers. */
+function page({ need = false } = {}) {
   const made = []
   const refreshed = []
   const strip = name => ({ create: el => (made.push([name, el.sel]), { refresh: () => refreshed.push(name) }) })
   const section = { innerHTML: '', querySelector: sel => ({ sel }) }
   const timers = { live: new Set(), next: 1 }
+  const refreshButton = { clicks: [], addEventListener: (type, fn) => type === 'click' && refreshButton.clicks.push(fn), click: () => refreshButton.clicks.forEach(fn => fn()) }
   const window = { ScoreStrip: strip('score'), TimeStrip: strip('time'), TokenStrip: strip('tokens') }
+  if (need) window.EvalNeed = strip('need')
+  const els = { evaluationView: section, refresh: refreshButton }
   vm.runInNewContext(read('evaluation-page.js'), {
     window,
-    document: { getElementById: id => (id === 'evaluationView' ? section : null) },
+    document: { getElementById: id => els[id] ?? null },
     setInterval: () => (timers.live.add(timers.next), timers.next++),
     clearInterval: id => timers.live.delete(id),
   })
-  return { P: window.EvaluationPage, made, refreshed, section, timers }
+  return { P: window.EvaluationPage, made, refreshed, section, timers, refreshButton }
 }
 
 test('the page header is the flask tile and a sentence, with no h1 of its own: the shell header holds the one h1', () => {
@@ -89,4 +92,30 @@ test('open mounts the strips once into their slots and refreshes them on a timer
   assert.equal(timers.live.size, 1, 'one timer, never two')
   P.close()
   assert.equal(timers.live.size, 0)
+})
+
+test('Outputs still needed mounts first, into #evNeed, and refreshes with the strips', () => {
+  const { P, made, refreshed } = page({ need: true })
+  P.open({})
+  assert.deepEqual(made[0], ['need', '#evNeed'])
+  assert.deepEqual(refreshed, ['need', 'score', 'time', 'tokens'])
+})
+
+test('the header Refresh refreshes every part, but only while the Evaluation page shows', () => {
+  const { P, refreshed, refreshButton } = page({ need: true })
+  refreshButton.click()
+  assert.deepEqual(refreshed, [], 'never opened: nothing to refresh')
+  P.open({})
+  refreshed.length = 0
+  refreshButton.click()
+  assert.deepEqual(refreshed, ['need', 'score', 'time', 'tokens'])
+  P.close()
+  refreshed.length = 0
+  refreshButton.click()
+  assert.deepEqual(refreshed, [], 'another page shows: Refresh leaves these alone')
+  P.open({})
+  refreshed.length = 0
+  refreshButton.click()
+  assert.deepEqual(refreshed, ['need', 'score', 'time', 'tokens'], 'back on the page: once per click, never twice')
+  assert.equal(refreshButton.clicks.length, 1, 'wired once, however often the page opens')
 })
