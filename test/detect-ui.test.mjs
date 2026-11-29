@@ -260,3 +260,103 @@ test('detect-watch.js loads right after notify.js and is in npm run check', () =
   const pkg = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'package.json'), 'utf8'))
   assert.match(pkg.checkList, /node --check public\/detect-watch\.js/)
 })
+
+// ═══ detect-add.js ═══
+
+test('Add as project posts the folder, its name and the orchestration to clone; the default clones this dashboard', () => {
+  const A = load('detect-add.js').DetectAdd
+  const orch = { key: 'c:/w/odyssey', name: 'Odyssey', folder: 'c:/w/odyssey' }
+  assert.deepEqual(plain(A.body(orch, { name: ' Odyssey ', start: 'same' })), { name: 'Odyssey', repo: 'c:/w/odyssey', sessionCwdMatch: 'odyssey', start: 'same' })
+  assert.deepEqual(plain(A.body(orch, { name: 'Ody', start: 'o1234abcd' })).start, 'o1234abcd')
+})
+
+test('the body takes the last part of a Windows folder as written, and falls back to the orchestration name and same', () => {
+  const A = load('detect-add.js').DetectAdd
+  const orch = { key: 'c:/work/odysseyapp', name: 'OdysseyApp', folder: 'C:\\Work\\OdysseyApp\\' }
+  assert.deepEqual(plain(A.body(orch, {})), { name: 'OdysseyApp', repo: 'C:\\Work\\OdysseyApp\\', sessionCwdMatch: 'OdysseyApp', start: 'same' })
+})
+
+test('the dialog offers the current project orchestration first, then the bank, names escaped', () => {
+  const A = load('detect-add.js').DetectAdd
+  const html = A.dialogHtml({ name: 'Ody<b>', folder: 'c:/w/odyssey' }, { current: { name: 'Flinki', orchestration: 'Flinki agent orchestration' }, bank: [{ id: 'o1234abcd', name: 'Lean <i>' }] })
+  assert.ok(html.indexOf('value="same"') < html.indexOf('value="o1234abcd"'))
+  assert.match(html, /Same as Flinki \(Flinki agent orchestration\)/)
+  assert.ok(!html.includes('<b>') && !html.includes('<i>'))
+  assert.match(html, /role="dialog"/)
+})
+
+test('the dialog is modal and labelled by its title, says it does not switch, and has a place for the server error', () => {
+  const A = load('detect-add.js').DetectAdd
+  const html = A.dialogHtml({ name: 'Odyssey', folder: 'c:/w/odyssey' }, { current: { name: 'Flinki' }, bank: [] })
+  assert.match(html, /aria-modal="true"/)
+  const id = html.match(/aria-labelledby="([^"]+)"/)?.[1]
+  assert.ok(id, 'labelled')
+  assert.match(html, new RegExp(`<h2 id="${id}">Add Odyssey as a project</h2>`))
+  assert.match(html, /<option value="same">Same as Flinki<\/option>/, 'no orchestration name: no brackets')
+  assert.equal((html.match(/<option /g) || []).length, 1, 'an empty bank adds nothing')
+  assert.match(html, /stays on Flinki until you switch/)
+  assert.match(html, /class="dt-error" role="alert" hidden/)
+  assert.ok(!html.includes('—'), 'no em dash')
+})
+
+test('send posts the body to POST /api/projects and returns the project, or the server error in plain words', async () => {
+  const A = load('detect-add.js').DetectAdd
+  const orch = { key: 'c:/w/odyssey', name: 'Odyssey', folder: 'c:/w/odyssey' }
+  const calls = []
+  const answering = (status, body) => async (url, init) => {
+    calls.push({ url, init })
+    return { ok: status < 300, status, json: async () => { if (body === undefined) throw new Error('not json'); return body } }
+  }
+  const ok = await A.send(orch, { name: 'Odyssey', start: 'same' }, answering(201, { ok: true, project: { id: 'odyssey', name: 'Odyssey' } }))
+  assert.deepEqual(plain(ok), { project: { id: 'odyssey', name: 'Odyssey' } })
+  assert.equal(calls[0].url, '/api/projects')
+  assert.equal(calls[0].init.method, 'POST')
+  assert.equal(calls[0].init.headers['content-type'], 'application/json')
+  assert.deepEqual(JSON.parse(calls[0].init.body), { name: 'Odyssey', repo: 'c:/w/odyssey', sessionCwdMatch: 'odyssey', start: 'same' })
+
+  const refused = await A.send(orch, { name: 'Odyssey' }, answering(400, { error: 'That folder is already the project Odyssey.' }))
+  assert.deepEqual(plain(refused), { error: 'That folder is already the project Odyssey.' })
+  assert.deepEqual(plain(await A.send(orch, { name: 'Odyssey' }, answering(500))), { error: 'Not added (500).' })
+  const down = await A.send(orch, { name: 'Odyssey' }, async () => { throw new Error('Failed to fetch') })
+  assert.match(down.error, /^Not added: the dashboard did not answer/)
+})
+
+test('the toast after adding names the project, escaped, and its Switch button is plain data the alerts history keeps whole', () => {
+  const A = load('detect-add.js').DetectAdd
+  const t = A.addedToast({ id: 'odyssey', name: 'Ody<b>' })
+  assert.equal(t.html, '<b>Ody&lt;b&gt;</b> is now a project.')
+  // notify.js toast() saves JSON.parse(JSON.stringify(action)): nothing may be lost in that copy
+  assert.deepEqual(Object.keys(plain(t.action)).sort(), Object.keys(t.action).sort())
+  assert.deepEqual(plain(t.action), { label: 'Switch', kind: 'event', name: 'switch-project', id: 'odyssey', projectName: 'Ody<b>' })
+  assert.equal(A.addedToast(null).action, undefined, 'no project id: no button')
+})
+
+test('a Switch click (notify:action switch-project) switches through the Project menu; other buttons switch nothing', () => {
+  const listeners = {}
+  const document = {
+    addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
+    dispatchEvent: ev => { for (const fn of listeners[ev.type] || []) fn(ev); return true },
+  }
+  const switched = []
+  const window = { document, ProjectMenu: { switchTo: p => switched.push(plain(p)) } }
+  vm.runInContext(read('detect-add.js'), vm.createContext({ window, document }))
+  const action = detail => document.dispatchEvent({ type: 'notify:action', detail })
+
+  action(plain({ label: 'Switch', kind: 'event', name: 'switch-project', id: 'odyssey', projectName: 'Odyssey' }))
+  assert.deepEqual(switched, [{ id: 'odyssey', name: 'Odyssey' }])
+  action({ label: 'Add as project', kind: 'event', name: 'detect-add', key: 'c:/w/odyssey' })
+  action({ kind: 'event', name: 'switch-project' }) // no id: nothing to switch to
+  action(undefined)
+  assert.deepEqual(switched, [{ id: 'odyssey', name: 'Odyssey' }], 'none of those switches')
+})
+
+test('detect-add.js loads before detect-watch.js, detect.css after projects.css, both checked; the Project menu exposes switchTo', () => {
+  const html = read('index.html')
+  const at = s => html.indexOf(s)
+  assert.ok(at('<script src="detect-add.js"></script>') > 0)
+  assert.ok(at('<script src="detect-add.js"></script>') < at('<script src="detect-watch.js"></script>'))
+  assert.ok(at('<link rel="stylesheet" href="detect.css">') > at('<link rel="stylesheet" href="projects.css">'))
+  const pkg = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'package.json'), 'utf8'))
+  assert.match(pkg.checkList, /node --check public\/detect-add\.js/)
+  assert.match(read('project-menu.js'), /window\.ProjectMenu\.switchTo = switchTo/)
+})

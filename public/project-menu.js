@@ -389,6 +389,7 @@
 
   window.ProjectMenu.watchRestart = watchRestart
   window.ProjectMenu.reload = load
+  window.ProjectMenu.switchTo = switchTo // the Switch button on the toast after Add as project (detect-add.js)
   window.ProjectMenu.data = () => data
 
   load().then(() => {

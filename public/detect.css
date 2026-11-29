@@ -1,0 +1,15 @@
+/* Orchestration detection (detect-add.js, orch-cards.js, project-usage.js). Colours only from styles.css tokens, so
+   dark mode follows; no motion. */
+
+/* ─── Add as project (detect-add.js) ──────────────────────────────────────── */
+
+/* z 60: over the rail (30), the alerts panel (45) and the Project menu's dialogs (50); the toasts (80) stay on top */
+.dt-veil { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: var(--overlay); padding: 16px; }
+.dt-dialog { width: min(440px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); }
+.dt-dialog h2 { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.dt-dialog label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.dt-dialog input, .dt-dialog select { font: inherit; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; min-width: 0; }
+.dt-dialog input[readonly] { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+.dt-note { margin: 0; font-size: 12.5px; color: var(--muted); }
+.dt-error { margin: 0; color: var(--bad); font-size: 13px; }
+.dt-buttons { display: flex; justify-content: flex-end; gap: 8px; }
