@@ -10,11 +10,18 @@
 // replays it after a reload. Its click comes back here as a `notify:action` event, and the key is looked up in the
 // latest poll then: an orchestration that is gone or is already a project opens nothing.
 //
+// ⚠️ A BACKLOG IS NOT A TOAST STORM: a browser back after a long gap can get up to 50 events at once, and the
+// alerts history also keeps 50, so toasting them all would push out real Waiting on you alerts and their Answer
+// buttons. Only events from the last 10 minutes get a toast, and per orchestration only the newest one; the
+// remembered seq still moves past all of them.
+//
 //   PURE: DetectWatch.messages(events) -> [{ seq, key, title, body, html, add }]
+//         DetectWatch.recent(events, now?) -> the events worth a toast, oldest first
 //         DetectWatch.addAction(message, orchestrations) -> the button's plain data, or undefined
 //   DOM:  DetectWatch.last() -> the last { orchestrations, seq } read
 (() => {
   const POLL_MS = 10_000
+  const RECENT_MS = 10 * 60_000
   const KEY = 'detect.seenSeq'
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
@@ -27,12 +34,22 @@
     })
   }
 
+  /** From the last 10 minutes (an event with no readable time is never a toast), and only the newest per key. */
+  function recent(events, now = Date.now()) {
+    const newest = new Map()
+    for (const e of events || []) {
+      if (!(now - Date.parse(e?.at) <= RECENT_MS)) continue
+      if (!newest.has(e.key) || e.seq > newest.get(e.key).seq) newest.set(e.key, e)
+    }
+    return [...newest.values()].sort((a, b) => a.seq - b.seq)
+  }
+
   /** The orchestration an Add as project click acts on: still listed and not a project yet, else null. */
   const addable = (key, list) => (list || []).find(o => o?.key === key && !o.projectId) || null
   const addAction = (m, list) => (m?.add && addable(m.key, list) ? { label: 'Add as project', kind: 'event', name: 'detect-add', key: m.key } : undefined)
 
   let latest = { orchestrations: [], seq: 0 }
-  window.DetectWatch = { messages, addAction, last: () => latest }
+  window.DetectWatch = { messages, recent, addAction, last: () => latest }
   if (!window.document?.addEventListener) return
 
   const openAdd = key => {
@@ -43,19 +60,33 @@
     if (e.detail?.name === 'detect-add') openAdd(e.detail.key)
   })
 
+  // Storage first, so every tab of this browser shares one seq. The page keeps its own copy too: with storage
+  // blocked (or empty after the user cleared it) every poll would otherwise look like a first visit and show nothing.
+  let kept = null
   const remembered = () => {
     try {
       const v = Number.parseInt(localStorage.getItem(KEY), 10)
-      return Number.isInteger(v) ? v : null
-    } catch {
-      return null
-    }
+      if (Number.isInteger(v)) return v
+    } catch { /* blocked: the page copy below */ }
+    return kept
   }
   const remember = seq => {
-    try { localStorage.setItem(KEY, String(seq)) } catch { /* shown again next visit at worst */ }
+    kept = seq
+    try { localStorage.setItem(KEY, String(seq)) } catch { /* kept for this page only */ }
   }
 
+  // a poll still waiting on the server makes the next tick skip, so two never overlap (and never toast twice)
+  let polling = false
   async function poll() {
+    if (polling) return
+    polling = true
+    try {
+      await pollOnce()
+    } finally {
+      polling = false
+    }
+  }
+  async function pollOnce() {
     const since = remembered()
     let j
     try {
@@ -67,7 +98,7 @@
     }
     latest = { orchestrations: j.orchestrations || [], seq: j.seq || 0 }
     document.dispatchEvent(new CustomEvent('detected', { detail: latest }))
-    for (const m of messages(j.events)) {
+    for (const m of messages(recent(j.events))) {
       // no button until detect-add.js is on the page: a button that opens nothing is worse than none
       const action = window.DetectAdd ? addAction(m, latest.orchestrations) : undefined
       window.Notifier?.toast(m.html, { kind: 'agent', action, sticky: m.add })
