@@ -550,3 +550,214 @@ test('orch-cards.js loads right after detect-watch.js and is in npm run check; d
   const defined = new Set(read('styles.css').match(/--[a-z0-9-]+(?=\s*:)/g))
   for (const [, token] of css.matchAll(/var\((--[a-z0-9-]+)/g)) assert.ok(defined.has(token), `${token} is defined in styles.css`)
 })
+
+// ═══ project-usage.js ═══
+
+test('the usage card: account, session and weekly use with their resets, and when it was read', () => {
+  // the read time is the one short form, Shell.ago: copy.test.mjs bans a past time spelled out by hand
+  const U = load('shell.js', 'project-usage.js').ProjectUsage
+  const now = Date.parse('2026-11-28T10:00:00.000Z')
+  const html = U.cardHtml({ name: 'Odyssey', online: true, ide: 'Antigravity', account: { name: 'Me', email: 'me@x.com', org: 'Org' }, usage: { session: { pct: 48, resetsAt: '2026-11-28T12:30:00.000Z' }, week: { pct: 22, resetsAt: '2026-12-01T00:00:00.000Z' }, fetchedAt: '2026-11-28T09:58:00.000Z' } }, now)
+  assert.match(html, /me@x\.com/)
+  assert.match(html, /Session[^<]*<\/span><span[^>]*>48%/)
+  assert.match(html, /Weekly[^<]*<\/span><span[^>]*>22%/)
+  assert.match(html, /resets in 2 h 30 min/)
+  assert.match(html, /resets in 2 days/)
+  assert.match(html, />read 2m</)
+  assert.match(html, /role="tooltip"/)
+})
+
+test('no usage cached for this account: the card says so instead of showing zero', () => {
+  const U = load('project-usage.js').ProjectUsage
+  const html = U.cardHtml({ name: 'X', online: true, account: { email: 'me@x.com' }, usage: null }, Date.now())
+  assert.match(html, /No usage read yet for this account/)
+  assert.doesNotMatch(html, /0%/)
+})
+
+test('a figure read before its reset says it has reset since, a limit with no figure says so, and every value is escaped', () => {
+  const U = load('shell.js', 'project-usage.js').ProjectUsage
+  const now = Date.parse('2026-11-28T10:00:00.000Z')
+  const html = U.cardHtml({ name: 'Old <b>', online: false, account: { name: '<i>Me', email: 'me@x.com', org: 'A&B' }, usage: { session: { pct: 91, resetsAt: '2026-11-28T09:00:00.000Z' }, week: null, fetchedAt: '2026-11-27T10:00:00.000Z' } }, now)
+  assert.match(html, /Session<\/span><span class="pu-pct">91%<\/span><span class="pu-reset">reset since it was read<\/span>/)
+  assert.doesNotMatch(html, /resets in/, 'never resets in 0 min')
+  assert.match(html, /Weekly<\/span><span class="pu-pct">no figure<\/span>/)
+  assert.match(html, />read 1d</)
+  assert.match(html, /Old &lt;b&gt; · offline/)
+  assert.ok(!html.includes('Old <b>') && !html.includes('<i>'), html)
+  assert.match(html, /<b>&lt;i&gt;Me<\/b>/)
+  assert.match(html, /A&amp;B/)
+  assert.ok(!html.includes('—'), 'no em dash')
+})
+
+test('find: by orchestration key, or by project id for the rail project menu', () => {
+  const U = load('project-usage.js').ProjectUsage
+  const list = [{ key: 'c:/w/f', projectId: 'flinki-v2' }, { key: 'c:/w/o', projectId: null }]
+  assert.equal(U.find(list, { key: 'c:/w/o' }).key, 'c:/w/o')
+  assert.equal(U.find(list, { project: 'flinki-v2' }).key, 'c:/w/f')
+  assert.equal(U.find(list, { project: 'nope' }), null)
+  assert.equal(U.find(list, {}), null, 'no key and no project matches nothing, not the one with no project')
+  assert.equal(U.find(undefined, { key: 'c:/w/o' }), null)
+})
+
+test('the rail project names carry their project id for the hover card', () => {
+  assert.match(read('project-menu.js'), /data-usage-project=/)
+  const M = load('project-menu.js').ProjectMenu
+  const data = { current: { id: 'flinki-v2', name: 'Flinki v2' }, projects: [{ id: 'flinki-v2', name: 'Flinki v2', current: true, repo: 'c:/w/f' }, { id: 'o"dd', name: 'Odd', current: false, repo: 'c:/w/o' }] }
+  assert.match(M.buttonHtml(data), /data-usage-project="flinki-v2"><span class="pm-name">Flinki v2<\/span>/, 'on the line holding the name')
+  assert.doesNotMatch(M.buttonHtml({ current: { name: 'Project' }, projects: [] }), /data-usage-project/, 'no project read yet: nothing to look up')
+  const menu = M.menuHtml(data)
+  assert.match(menu, /<span class="pm-item-name" data-usage-project="flinki-v2">Flinki v2<\/span>/)
+  assert.match(menu, /<span class="pm-item-name" data-usage-project="o&quot;dd">Odd<\/span>/, 'escaped')
+})
+
+/**
+ * project-usage.js on a stand-in page: names (elements with data-usage-key or data-usage-project, each with a box on
+ * screen) that the test makes, puts on the page, swaps or takes off; a body that takes the card; a document that
+ * records its listeners in order and dispatches to them; DetectWatch.last() answering `first`. A card is a stand-in
+ * element holding the cardHtml string. detected(list, repaint?) sends the poll event with `repaint` run by a LATER
+ * listener (orch-cards.js repaints in its own listener, added after this file loads), then lets the microtasks run.
+ */
+function usagePage({ first, height = 800 }) {
+  const listeners = {}
+  const page = { names: [], cards: [] }
+  const document = {
+    addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
+    dispatchEvent: ev => { for (const fn of [...(listeners[ev.type] || [])]) fn(ev); return true },
+    querySelectorAll: () => page.names.slice(),
+    createElement: () => {
+      const holder = {}
+      Object.defineProperty(holder, 'innerHTML', {
+        set: html => {
+          const card = { html, style: {}, offsetWidth: 260, offsetHeight: 150, remove: () => { page.cards = page.cards.filter(c => c !== card) } }
+          holder.firstElementChild = card
+        },
+      })
+      return holder
+    },
+    body: { append: card => page.cards.push(card) },
+  }
+  const window = { document, innerWidth: 1200, innerHeight: height, DetectWatch: { last: () => first } }
+  vm.runInContext(read('project-usage.js'), vm.createContext({ window, document }))
+  page.make = (attr, value, box = { left: 100, top: 40, bottom: 60, width: 80, height: 20 }) => {
+    const a = {
+      dataset: { [camel(attr)]: value },
+      attrs: {},
+      box,
+      getBoundingClientRect: () => a.box,
+      setAttribute: (k, v) => { a.attrs[k] = v },
+      removeAttribute: k => { delete a.attrs[k] },
+      get isConnected() { return page.names.includes(a) },
+      contains: n => n === a,
+      closest: () => a,
+    }
+    return a
+  }
+  page.name = (...args) => { const a = page.make(...args); page.names.push(a); return a }
+  page.send = (type, ev) => document.dispatchEvent({ type, ...ev })
+  page.detected = async (orchestrations, repaint) => {
+    const later = () => repaint?.()
+    document.addEventListener('detected', later)
+    document.dispatchEvent({ type: 'detected', detail: { orchestrations, seq: 2 } })
+    listeners.detected.splice(listeners.detected.indexOf(later), 1)
+    await settle()
+  }
+  return page
+}
+
+const usageOf = (name, pct) => ({ key: `c:/w/${name.toLowerCase()}`, name, projectId: name.toLowerCase(), online: true, account: { email: `${name}@x.com` }, usage: { session: { pct, resetsAt: null }, week: null, fetchedAt: null } })
+
+test('hovering a name shows its card under it, described by it; leaving it, blur and Escape hide it', () => {
+  const odyssey = usageOf('Odyssey', 48)
+  const page = usagePage({ first: { orchestrations: [odyssey], seq: 1 } })
+  const name = page.name('usage-key', odyssey.key)
+  page.send('pointerover', { target: name })
+  assert.equal(page.cards.length, 1)
+  assert.match(page.cards[0].html, /48%/)
+  assert.equal(name.attrs['aria-describedby'], 'puCard')
+  assert.deepEqual(plain(page.cards[0].style), { left: '100px', top: '66px' })
+  page.send('pointerover', { target: name })
+  assert.equal(page.cards.length, 1, 'moving within the name draws no second card')
+  page.send('pointerout', { target: name, relatedTarget: null })
+  assert.equal(page.cards.length, 0)
+  assert.equal(name.attrs['aria-describedby'], undefined)
+
+  const project = page.name('usage-project', 'odyssey')
+  page.send('focusin', { target: project })
+  assert.equal(page.cards.length, 1, 'a project id finds its orchestration too')
+  page.send('focusout', { target: project })
+  assert.equal(page.cards.length, 0)
+  page.send('focusin', { target: project })
+  page.send('keydown', { key: 'Escape' })
+  assert.equal(page.cards.length, 0)
+  assert.equal(project.attrs['aria-describedby'], undefined)
+
+  page.send('pointerover', { target: page.name('usage-project', 'nope') })
+  assert.equal(page.cards.length, 0, 'nothing detected for that project: no card')
+})
+
+test('a name near the bottom of the window gets its card above it, and never past the right edge', () => {
+  const odyssey = usageOf('Odyssey', 48)
+  const page = usagePage({ first: { orchestrations: [odyssey], seq: 1 }, height: 700 })
+  const name = page.name('usage-key', odyssey.key, { left: 1100, top: 640, bottom: 660, width: 80, height: 20 })
+  page.send('pointerover', { target: name })
+  assert.deepEqual(plain(page.cards[0].style), { left: '932px', top: '484px' })
+})
+
+test('a repaint that replaces the name keeps the card open, on the new name, with the new figures', async () => {
+  const odyssey = usageOf('Odyssey', 48)
+  const page = usagePage({ first: { orchestrations: [odyssey], seq: 1 } })
+  const old = page.name('usage-key', odyssey.key)
+  page.send('pointerover', { target: old })
+  const next = page.make('usage-key', odyssey.key, { left: 120, top: 200, bottom: 220, width: 80, height: 20 })
+
+  await page.detected([usageOf('Odyssey', 63)], () => { page.names = [next] })
+  assert.equal(page.cards.length, 1, 'still open')
+  assert.match(page.cards[0].html, /63%/, 'the new figures')
+  assert.doesNotMatch(page.cards[0].html, /48%/)
+  assert.equal(next.attrs['aria-describedby'], 'puCard', 'described by the new name')
+  assert.equal(old.attrs['aria-describedby'], undefined)
+  assert.deepEqual(plain(page.cards[0].style), { left: '120px', top: '226px' }, 'under the new name')
+
+  page.send('pointerout', { target: next, relatedTarget: null })
+  assert.equal(page.cards.length, 0, 'leaving the new name hides it')
+})
+
+test('a poll that keeps the same name refreshes its figures in place', async () => {
+  const page = usagePage({ first: { orchestrations: [usageOf('Odyssey', 48)], seq: 1 } })
+  const name = page.name('usage-project', 'odyssey')
+  page.send('pointerover', { target: name })
+  await page.detected([usageOf('Odyssey', 50)])
+  assert.equal(page.cards.length, 1)
+  assert.match(page.cards[0].html, /50%/)
+  assert.equal(name.attrs['aria-describedby'], 'puCard')
+})
+
+test('a name gone after a poll, one on the page but not on screen, or one whose orchestration is gone, hides the card', async () => {
+  const odyssey = usageOf('Odyssey', 48)
+  const page = usagePage({ first: { orchestrations: [odyssey], seq: 1 } })
+  const name = page.name('usage-key', odyssey.key)
+  page.send('pointerover', { target: name })
+  await page.detected([odyssey], () => { page.names = [] })
+  assert.equal(page.cards.length, 0, 'the row no longer has it')
+
+  const again = page.name('usage-key', odyssey.key)
+  page.send('pointerover', { target: again })
+  again.box = { left: 0, top: 0, bottom: 0, width: 0, height: 0 } // its menu closed: on the page, not on screen
+  await page.detected([odyssey])
+  assert.equal(page.cards.length, 0, 'never a card in the top corner')
+
+  again.box = { left: 100, top: 40, bottom: 60, width: 80, height: 20 }
+  page.send('pointerover', { target: again })
+  assert.equal(page.cards.length, 1)
+  await page.detected([])
+  assert.equal(page.cards.length, 0, 'nothing detected for it any more')
+  assert.equal(again.attrs['aria-describedby'], undefined)
+})
+
+test('project-usage.js loads right after orch-cards.js, on the desktop page only, and is in npm run check', () => {
+  assert.match(read('index.html'), /<script src="orch-cards\.js"><\/script>\r?\n<script src="project-usage\.js"><\/script>/)
+  assert.ok(!read('phone.html').includes('project-usage'), 'never on the phone pages')
+  const pkg = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'package.json'), 'utf8'))
+  assert.match(pkg.checkList, /node --check public\/project-usage\.js/)
+  assert.match(read('detect.css'), /\.pu-card \{[^}]*position: fixed/)
+})

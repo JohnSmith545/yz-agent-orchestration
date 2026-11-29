@@ -28,7 +28,7 @@
     const orch = (d?.projects || []).find(p => p.current)?.orchestration
     const said = `Project: ${cur.name}${orch ? `. Orchestration: ${orch.name}` : ''}. Change project`
     return `<span class="rail-icon"><span class="pm-badge" aria-hidden="true">${initial(cur.name)}</span></span>` +
-      `<span class="rail-label pm-label"><span class="pm-line"><span class="pm-name">${esc(cur.name)}</span>${CHEVRON}</span>` +
+      `<span class="rail-label pm-label"><span class="pm-line"${cur.id ? ` data-usage-project="${esc(cur.id)}"` : ''}><span class="pm-name">${esc(cur.name)}</span>${CHEVRON}</span>` +
       (orch ? `<span class="pm-orch">Orchestration: ${esc(orch.name)}</span>` : '') + '</span>' +
       `<span class="pm-said" hidden>${esc(said)}</span>`
   }
@@ -38,7 +38,7 @@
     const items = (d?.projects || []).map(p =>
       `<button type="button" role="menuitemradio" aria-checked="${p.current ? 'true' : 'false'}" class="pm-item" data-pm-project="${esc(p.id)}">` +
       `<span class="pm-tick" aria-hidden="true">${p.current ? '<svg viewBox="0 0 12 12" focusable="false"><path d="m2.5 6.3 2.3 2.3 4.7-5"/></svg>' : ''}</span>` +
-      `<span class="pm-item-text"><span class="pm-item-name">${esc(p.name)}</span>` +
+      `<span class="pm-item-text"><span class="pm-item-name" data-usage-project="${esc(p.id)}">${esc(p.name)}</span>` +
       `<span class="pm-item-sub">${p.orchestration ? `Orchestration: ${esc(p.orchestration.name)}` : esc(p.repo)}</span></span></button>`).join('')
     return `${items}<div class="pm-sep" role="separator"></div>` +
       '<button type="button" role="menuitem" class="pm-item pm-action" data-pm-add><span class="pm-tick" aria-hidden="true"></span><span class="pm-item-text">Add a project…</span></button>' +
