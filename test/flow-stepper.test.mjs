@@ -1,6 +1,7 @@
 // test/flow-stepper.test.mjs
-// The selected ticket as a stepper at the top of the Agents panel (flow-stepper.js): done steps get a filled check,
-// the current one a spinner, the ones still to come a dashed circle, a skipped one a muted word.
+// The selected ticket as a stepper in the Agents panel, under its head and above the list (flow-stepper.js): done
+// steps get a filled check, the current one a spinner (a still ring when blocked or failed), the ones still to come a
+// dashed circle, a skipped one a muted word.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -69,6 +70,64 @@ test('head line: the route type from /api/pipeline (route.type) and the current 
   assert.match(S.html(done), /<b>Done one<\/b><\/span>/, 'no empty line under the title')
 })
 
+// the fixture with its current step (Security) at another status
+const atStatus = status => ({ ...TICKET, progress: TICKET.progress.map(p => (p.state === 'current' ? { ...p, status } : p)) })
+
+test('head line: a dropped or done ticket says so; an open one shows its current step only', () => {
+  const dropped = {
+    id: 'x', title: 'Dropped one', type: 'build', status: 'dropped',
+    progress: [
+      { node: 'request', label: 'Request', role: 'request', state: 'done', visits: 1 },
+      { node: 'master', label: 'Master', role: 'coordinator', state: 'done', visits: 1 },
+      { node: 'p1', label: 'Agent 1', role: 'producer', state: 'skipped', visits: 0 },
+      { node: 'outcome', label: 'Output', role: 'outcome', state: 'skipped', visits: 0 },
+    ],
+  }
+  assert.match(S.html(dropped), /<span>build · dropped<\/span>/)
+  assert.match(S.html({ ...dropped, status: 'done', progress: dropped.progress.map(p => ({ ...p, state: 'done' })) }), /<span>build · done<\/span>/)
+  assert.match(S.html({ ...TICKET, status: 'open' }), /<span>build · Security<\/span>/)
+  assert.match(S.html({ ...atStatus('blocked'), status: 'blocked' }), /<span>build · Security<\/span>/, 'the step says blocked already')
+})
+
+// ═══ a step that has stopped ═══
+
+test('a blocked or failed step stands still: a full ring in the warn or bad colour, read out as its status', () => {
+  for (const status of ['blocked', 'failed']) {
+    const html = S.html(atStatus(status))
+    assert.doesNotMatch(html, /fs-spin/, status)
+    assert.doesNotMatch(html, /aria-label="in progress"/, status)
+    assert.match(html, new RegExp(`<svg class="fs-stop fs-${status}" viewBox="0 0 20 20" role="img" aria-label="${status}"><circle`), status)
+  }
+  const css = read('pipeline.css')
+  assert.match(css, /\.fs-stop\.fs-blocked circle \{[^}]*stroke: var\(--warn\)/)
+  assert.match(css, /\.fs-stop\.fs-failed circle \{[^}]*stroke: var\(--bad\)/)
+})
+
+test('waiting and every other status keep the spinner (the design shows Security turning while it waits)', () => {
+  for (const status of ['waiting', 'reviewing', 'testing', 'working', 'rework', 'pending', undefined]) {
+    const html = S.html(atStatus(status))
+    assert.match(html, /class="fs-spin"[^>]*aria-label="in progress"/, String(status))
+    assert.doesNotMatch(html, /fs-stop/, String(status))
+  }
+})
+
+// ═══ screen readers ═══
+
+test('screen readers: the current step is aria-current, the list keeps its role, no word is read twice', () => {
+  const html = S.html(TICKET)
+  assert.match(html, /<ol class="fs-steps" role="list">/, 'list-style none drops the list role in Safari')
+  assert.equal((html.match(/aria-current="step"/g) || []).length, 1)
+  assert.match(html, /<li class="fs-step s-current" aria-current="step">/)
+  // skipped: the note says it, so the faded ring says nothing
+  assert.doesNotMatch(html, /aria-label="skipped"/)
+  assert.match(html, /<svg class="fs-wait fs-skip" viewBox="0 0 20 20" aria-hidden="true">/)
+  assert.match(html, /<span class="fs-note">skipped<\/span>/)
+  // blocked: the ring says it, so the same word in the note is not read again
+  assert.match(S.html(atStatus('blocked')), /<span class="fs-note" aria-hidden="true">blocked<\/span>/)
+  // waiting: the ring says in progress and the note says waiting, both read
+  assert.match(html, /<span class="fs-note">waiting<\/span>/)
+})
+
 // ═══ paint: a stub panel body that holds children, enough for after, prepend, replaceWith and remove ═══
 
 // the panel body as pipeline-panel.js builds it: its head (switch and close), Show archived, the log chips, the list
@@ -108,6 +167,19 @@ test('paint: a host with no panel head gets the stepper first', () => {
   const { host, doc } = stubHost(['pl-panel-list'])
   stepperWith(doc).paint(host, TICKET)
   assert.deepEqual(host.kids.map(k => k.cls), ['fs-box', 'pl-panel-list'])
+})
+
+test('paint: the same stepper again leaves the box alone, so the spinner keeps turning and a reader keeps its place', () => {
+  const { host, doc } = stubHost()
+  const P = stepperWith(doc)
+  P.paint(host, TICKET)
+  const first = host.kids[1]
+  P.paint(host, { ...TICKET })
+  assert.equal(host.kids[1], first, 'the same box, not a rebuilt one')
+  P.paint(host, { ...TICKET, title: 'Changed' })
+  assert.notEqual(host.kids[1], first)
+  assert.match(host.kids[1].html, /Changed/)
+  assert.deepEqual(host.kids.map(k => k.cls), ['pl-panel-head', 'fs-box', 'pl-arch', 'lg-chips-box', 'pl-panel-list'])
 })
 
 // ═══ wiring and the look ═══

@@ -188,11 +188,15 @@ body.drawer-open .pl-panel { right: var(--drawer-w); }
 .fs-note { font: 11.5px var(--mono); color: var(--muted); }
 .fs-done { width: 19px; height: 19px; border-radius: 50%; background: var(--ink); display: grid; place-items: center; flex: none; }
 .fs-done svg { width: 11px; height: 11px; fill: none; stroke: var(--surface); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
-.fs-spin, .fs-wait { width: 19px; height: 19px; flex: none; fill: none; }
+.fs-spin, .fs-wait, .fs-stop { width: 19px; height: 19px; flex: none; fill: none; }
 .fs-spin circle { stroke: var(--line-dim); stroke-width: 1.6; }
 .fs-spin path { stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; }
 .fs-spin { animation: fs-turn 1s linear infinite; }
 @keyframes fs-turn { to { transform: rotate(360deg); } }
 .fs-wait circle { stroke: var(--muted); stroke-width: 1.4; stroke-dasharray: 2.6 2.6; }
 .fs-skip { opacity: .5; }
+/* a step that has stopped stands still: a full ring, warn when blocked, bad when failed (no spin, it is not in progress) */
+.fs-stop circle { stroke-width: 1.8; }
+.fs-stop.fs-blocked circle { stroke: var(--warn); }
+.fs-stop.fs-failed circle { stroke: var(--bad); }
 @media (prefers-reduced-motion: reduce) { .fs-spin { animation: none; } }
