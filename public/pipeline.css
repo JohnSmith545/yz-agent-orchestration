@@ -170,3 +170,29 @@ body.drawer-open .pl-panel { right: var(--drawer-w); }
 @media (prefers-reduced-motion: reduce) {
   .pl-panel, .pl-node, .pl-edge, .pl-line, .pl-head, .pl-elabel { transition: none; }
 }
+
+/* ─── the selected ticket as a stepper (flow-stepper.js), first in the panel ─── */
+.fs-box { flex: none; display: flex; flex-direction: column; gap: 8px; margin: 12px 12px 2px; }
+.fs-head { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--radius-card); border: 1px solid var(--line-hi); background: var(--surface-2); }
+/* the icon tile at the design size; its fill is the card colour because the head it sits on is already cardHi */
+.fs-tile { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line-hi); background: var(--surface); color: var(--ink); }
+.fs-tile svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.fs-words { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fs-words b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fs-words span { color: var(--muted); font: 11.5px var(--mono); }
+.fs-steps { list-style: none; margin: 0; padding: 6px 12px; border-radius: var(--radius-card); border: 1px solid var(--line); background: var(--surface); }
+.fs-step { position: relative; display: flex; align-items: center; gap: 12px; min-height: 40px; }
+.fs-line { position: absolute; left: 9px; top: 29px; height: 22px; border-left: 1px solid var(--line-dim); }
+.fs-name { flex: 1; font-weight: 500; }
+.fs-step.s-upcoming .fs-name, .fs-step.s-skipped .fs-name { color: var(--muted); }
+.fs-note { font: 11.5px var(--mono); color: var(--muted); }
+.fs-done { width: 19px; height: 19px; border-radius: 50%; background: var(--ink); display: grid; place-items: center; flex: none; }
+.fs-done svg { width: 11px; height: 11px; fill: none; stroke: var(--surface); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.fs-spin, .fs-wait { width: 19px; height: 19px; flex: none; fill: none; }
+.fs-spin circle { stroke: var(--line-dim); stroke-width: 1.6; }
+.fs-spin path { stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; }
+.fs-spin { animation: fs-turn 1s linear infinite; }
+@keyframes fs-turn { to { transform: rotate(360deg); } }
+.fs-wait circle { stroke: var(--muted); stroke-width: 1.4; stroke-dasharray: 2.6 2.6; }
+.fs-skip { opacity: .5; }
+@media (prefers-reduced-motion: reduce) { .fs-spin { animation: none; } }

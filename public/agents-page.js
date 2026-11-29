@@ -237,6 +237,9 @@
     view.setPath(ticket ? window.FlowRoute.highlight(graph, ticket.progress) : null)
     view.setNode(selNode)
     panel.update(pipeline, selTicket, steps)
+    // the selected ticket as a stepper (flow-stepper.js), first in the panel body: the panel only ever swaps its list
+    // and chips, so the stepper stays on top, and it hides with the body when the panel closes (inert, aria-hidden)
+    window.FlowStepper?.paint(document.getElementById('plPanelBody'), ticket)
     renderDetails(window.PipelineTickets.byNode(tickets), window.PipelineTickets.labelsOf(graph))
     window.AgentWindow?.refresh()
   }
