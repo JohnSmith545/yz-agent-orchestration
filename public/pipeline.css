@@ -171,7 +171,7 @@ body.drawer-open .pl-panel { right: var(--drawer-w); }
   .pl-panel, .pl-node, .pl-edge, .pl-line, .pl-head, .pl-elabel { transition: none; }
 }
 
-/* ─── the selected ticket as a stepper (flow-stepper.js), first in the panel ─── */
+/* ─── the selected ticket as a stepper (flow-stepper.js), under the panel head and above the list ─── */
 .fs-box { flex: none; display: flex; flex-direction: column; gap: 8px; margin: 12px 12px 2px; }
 .fs-head { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--radius-card); border: 1px solid var(--line-hi); background: var(--surface-2); }
 /* the icon tile at the design size; its fill is the card colour because the head it sits on is already cardHi */

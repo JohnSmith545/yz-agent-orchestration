@@ -69,29 +69,45 @@ test('head line: the route type from /api/pipeline (route.type) and the current 
   assert.match(S.html(done), /<b>Done one<\/b><\/span>/, 'no empty line under the title')
 })
 
-// ═══ paint: a stub host that holds children, enough for prepend, replaceWith and remove ═══
+// ═══ paint: a stub panel body that holds children, enough for after, prepend, replaceWith and remove ═══
 
-function stubHost() {
-  const kids = [{ cls: 'pl-panel-head' }, { cls: 'pl-panel-list' }]
-  const host = { kids, querySelector: sel => (sel === ':scope > .fs-box' ? kids.find(k => k.cls === 'fs-box') || null : null), prepend: el => kids.unshift(el) }
-  const node = h => ({ cls: 'fs-box', html: h, replaceWith(n) { kids[kids.indexOf(this)] = n }, remove() { kids.splice(kids.indexOf(this), 1) } })
+// the panel body as pipeline-panel.js builds it: its head (switch and close), Show archived, the log chips, the list
+const BODY = ['pl-panel-head', 'pl-arch', 'lg-chips-box', 'pl-panel-list']
+
+function stubHost(classes = BODY) {
+  const kids = classes.map(cls => ({ cls }))
+  const at = el => kids.indexOf(el)
+  for (const k of kids) k.after = el => kids.splice(at(k) + 1, 0, el)
+  const find = cls => kids.find(k => k.cls === cls) || null
+  const host = { kids, querySelector: sel => (sel === ':scope > .fs-box' ? find('fs-box') : sel === ':scope > .pl-panel-head' ? find('pl-panel-head') : null), prepend: el => kids.unshift(el) }
+  const node = h => ({ cls: 'fs-box', html: h, replaceWith(n) { kids[at(this)] = n }, remove() { kids.splice(at(this), 1) } })
   const doc = { createElement: () => ({ set innerHTML(h) { this.firstElementChild = node(h) } }) }
   return { host, doc }
 }
 
-test('paint: first in the host, replaced (not added again) on the next paint, gone with no ticket', () => {
-  const { host, doc } = stubHost()
+function stepperWith(doc) {
   const c = vm.createContext({ window: {}, document: doc })
   vm.runInContext(read('flow-stepper.js'), c)
-  const P = c.window.FlowStepper
+  return c.window.FlowStepper
+}
+
+test('paint: right under the panel head and above the list, kept there on the next paint, gone with no ticket', () => {
+  const { host, doc } = stubHost()
+  const P = stepperWith(doc)
   P.paint(host, TICKET)
-  assert.deepEqual(host.kids.map(k => k.cls), ['fs-box', 'pl-panel-head', 'pl-panel-list'])
+  assert.deepEqual(host.kids.map(k => k.cls), ['pl-panel-head', 'fs-box', 'pl-arch', 'lg-chips-box', 'pl-panel-list'])
   P.paint(host, { ...TICKET, title: 'Second' })
-  assert.deepEqual(host.kids.map(k => k.cls), ['fs-box', 'pl-panel-head', 'pl-panel-list'])
-  assert.match(host.kids[0].html, /Second/)
+  assert.deepEqual(host.kids.map(k => k.cls), ['pl-panel-head', 'fs-box', 'pl-arch', 'lg-chips-box', 'pl-panel-list'])
+  assert.match(host.kids[1].html, /Second/)
   P.paint(host, null)
-  assert.deepEqual(host.kids.map(k => k.cls), ['pl-panel-head', 'pl-panel-list'])
+  assert.deepEqual(host.kids.map(k => k.cls), BODY)
   assert.doesNotThrow(() => P.paint(null, TICKET))
+})
+
+test('paint: a host with no panel head gets the stepper first', () => {
+  const { host, doc } = stubHost(['pl-panel-list'])
+  stepperWith(doc).paint(host, TICKET)
+  assert.deepEqual(host.kids.map(k => k.cls), ['fs-box', 'pl-panel-list'])
 })
 
 // ═══ wiring and the look ═══

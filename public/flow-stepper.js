@@ -4,7 +4,8 @@
 // from (flow-route.mjs routeProgress), so the stepper and the diagram always agree.
 //
 //   PURE:  FlowStepper.steps(ticket) -> [{ name, state, note }]   html(ticket) -> string ('' with no ticket)
-//   DOM:   FlowStepper.paint(panelEl, ticket)   puts the stepper first in the panel, or removes it
+//   DOM:   FlowStepper.paint(panelEl, ticket)   puts the stepper right under the panel head (its switch and close
+//          button stay on top, as in the design) and above the list, or removes it; first when there is no head
 (() => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
@@ -50,7 +51,9 @@
     const holder = document.createElement('div')
     holder.innerHTML = next
     const box = holder.firstElementChild
-    if (old) old.replaceWith(box)
+    if (old) return void old.replaceWith(box) // in place, so it keeps its spot under the head
+    const head = panelEl.querySelector(':scope > .pl-panel-head')
+    if (head) head.after(box)
     else panelEl.prepend(box)
   }
 
