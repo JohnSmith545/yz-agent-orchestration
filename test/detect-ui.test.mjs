@@ -403,30 +403,50 @@ test('the row is the first thing in the Agents page main column, hidden until th
 })
 
 /**
- * orch-cards.js create() on a stand-in page: a row element that records its html and hidden flag and takes one
- * click listener, a document that records its listeners, DetectWatch.last() answering `first`, DetectAdd and
- * ProjectMenu that record what they were asked to open or switch to, and click(attr, value) for a button press.
+ * orch-cards.js create() on a stand-in page: a row element that counts its innerHTML writes, turns each card button
+ * in what was written into a stand-in button (its dataset, and focus()), and takes one click listener; a document that
+ * records its listeners and its activeElement; DetectWatch.last() answering `first`; DetectAdd and ProjectMenu that
+ * record what they were asked to open or switch to, the menu data() answering `menu` (null: /api/projects not read
+ * yet); click(attr, value) for a button press and focus(attr, value) to put focus on a card button.
  */
-function cardsPage({ first, projects = [] }) {
+const camel = attr => attr.replace(/-(\w)/g, (_, c) => c.toUpperCase())
+function cardsPage({ first, menu = null }) {
   const listeners = {}
   const document = {
+    activeElement: null,
     addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
     dispatchEvent: ev => { for (const fn of listeners[ev.type] || []) fn(ev); return true },
   }
   const seen = { opened: [], switched: [] }
   let onClick = null
-  const el = { innerHTML: '', hidden: true, addEventListener: (type, fn) => { if (type === 'click') onClick = fn } }
+  let html = ''
+  const button = (attr, value) => { const b = { dataset: { [camel(attr)]: value }, focus: () => { document.activeElement = b } }; return b }
+  const el = {
+    hidden: true,
+    writes: 0,
+    buttons: [],
+    get innerHTML() { return html },
+    set innerHTML(v) {
+      html = v
+      el.writes++
+      el.buttons = [...v.matchAll(/data-(usage-key|oc-switch|oc-add)="([^"]*)"/g)].map(([, a, value]) => button(a, value))
+    },
+    querySelectorAll: () => el.buttons,
+    contains: n => el.buttons.includes(n),
+    addEventListener: (type, fn) => { if (type === 'click') onClick = fn },
+  }
   const window = {
     document,
     DetectWatch: { last: () => first },
     DetectAdd: { open: o => seen.opened.push(o?.key) },
-    ProjectMenu: { data: () => ({ projects }), switchTo: p => seen.switched.push(p.id) },
+    ProjectMenu: { data: () => menu, switchTo: p => seen.switched.push(plain(p)) },
   }
   vm.runInContext(read('orch-cards.js'), vm.createContext({ window, document }))
   window.OrchCards.create(el)
   const detected = orchestrations => document.dispatchEvent({ type: 'detected', detail: { orchestrations, seq: 1 } })
-  const click = (attr, value) => onClick({ target: { closest: sel => (sel === `[data-${attr}]` ? { dataset: { [attr.replace(/-(\w)/g, (_, c) => c.toUpperCase())]: value } } : null) } })
-  return { el, seen, detected, click }
+  const click = (attr, value) => onClick({ target: { closest: sel => (sel === `[data-${attr}]` ? { dataset: { [camel(attr)]: value } } : null) } })
+  const focus = (attr, value) => el.buttons.find(b => b.dataset[camel(attr)] === value).focus()
+  return { el, seen, document, detected, click, focus }
 }
 
 test('the row paints the last poll at once, redraws on every detected event, and hides when nothing is running', () => {
@@ -441,18 +461,84 @@ test('the row paints the last poll at once, redraws on every detected event, and
   assert.equal(page.el.hidden, true)
 })
 
-test('Add as project opens the dialog for that orchestration; Switch switches only to a project the menu knows', () => {
+test('a poll with nothing new leaves the row alone: the same list twice writes the html once', () => {
+  const odyssey = { key: 'c:/w/odyssey', name: 'Odyssey', projectId: null, online: true, agents: [{ name: 'Master', status: 'idle' }] }
+  const page = cardsPage({ first: { orchestrations: [odyssey], seq: 1 } })
+  assert.equal(page.el.writes, 1)
+  page.detected([{ ...odyssey }])
+  page.detected([{ ...odyssey, agents: [{ name: 'Master', status: 'idle' }] }])
+  assert.equal(page.el.writes, 1, 'not rewritten, so focus and the screen reader place stay where they were')
+  page.detected([{ ...odyssey, agents: [{ name: 'Master', status: 'busy' }] }])
+  assert.equal(page.el.writes, 2, 'a real change is painted')
+})
+
+test('a changed list keeps focus on the same card button, matched by its key, project or folder, and never takes it from elsewhere', () => {
+  const odyssey = { key: 'c:/w/odyssey', name: 'Odyssey', projectId: null, online: true, agents: [] }
+  const old = { key: 'c:/w/old', name: 'Old', projectId: 'old', online: true, agents: [] }
+  const page = cardsPage({ first: { orchestrations: [odyssey, old], seq: 1 } })
+  const inRow = () => page.el.buttons.includes(page.document.activeElement)
+
+  page.focus('oc-add', odyssey.key)
+  page.detected([odyssey, { ...old, online: false }])
+  assert.ok(inRow(), 'focus is on a button of the new html')
+  assert.equal(page.document.activeElement.dataset.ocAdd, odyssey.key)
+
+  page.focus('usage-key', old.key)
+  page.detected([{ ...odyssey, name: 'Odyssey Two' }, old])
+  assert.ok(inRow())
+  assert.equal(page.document.activeElement.dataset.usageKey, old.key)
+
+  page.focus('oc-switch', 'old')
+  page.detected([{ ...odyssey, ide: 'Antigravity' }, { ...old, ide: 'Antigravity' }])
+  assert.ok(inRow())
+  assert.equal(page.document.activeElement.dataset.ocSwitch, 'old')
+
+  page.detected([odyssey]) // its card is gone: nothing to put focus back on
+  assert.ok(!inRow())
+
+  const elsewhere = { dataset: { usageKey: odyssey.key } } // the Project menu, say: not in the row
+  page.document.activeElement = elsewhere
+  page.detected([{ ...odyssey, name: 'Odyssey Three' }])
+  assert.equal(page.document.activeElement, elsewhere, 'focus outside the row stays put')
+})
+
+test('Add as project opens the dialog for that orchestration; Switch goes to the Project menu entry, or names the card when the menu has none', () => {
   const odyssey = { key: 'c:/w/odyssey', name: 'Odyssey', projectId: null, online: true, agents: [] }
   const old = { key: 'c:/w/old', name: 'Old', projectId: 'old', online: false, agents: [] }
-  const page = cardsPage({ first: { orchestrations: [odyssey, old], seq: 1 }, projects: [{ id: 'old', name: 'Old' }] })
+  const fresh = { key: 'c:/w/fresh', name: 'Fresh', projectId: 'fresh', online: true, agents: [] }
+  const page = cardsPage({ first: { orchestrations: [odyssey, old, fresh], seq: 1 }, menu: { current: { id: 'flinki', name: 'Flinki' }, projects: [{ id: 'old', name: 'Old project' }] } })
   page.click('oc-add', odyssey.key)
   assert.deepEqual(page.seen.opened, [odyssey.key])
   page.click('oc-switch', 'old')
-  assert.deepEqual(page.seen.switched, ['old'])
-  page.click('oc-switch', 'gone') // not a project the menu read: nothing to switch to
-  page.click('oc-name', 'x') // the name only opens the usage card (project-usage.js)
-  assert.deepEqual(page.seen.switched, ['old'])
+  page.click('oc-switch', 'fresh') // added after the menu last read /api/projects: the card names it
+  page.click('usage-key', odyssey.key) // the name only opens the usage card (project-usage.js)
+  assert.deepEqual(page.seen.switched, [{ id: 'old', name: 'Old project' }, { id: 'fresh', name: 'Fresh' }])
   assert.deepEqual(page.seen.opened, [odyssey.key])
+
+  const cold = cardsPage({ first: { orchestrations: [old], seq: 1 } }) // the Project menu has not read /api/projects yet
+  cold.click('oc-switch', 'old')
+  assert.deepEqual(cold.seen.switched, [{ id: 'old', name: 'Old' }], 'Switch still switches')
+})
+
+test('with its IDE closed, the orchestration of the running project is still This dashboard, never a Switch to itself', () => {
+  const C = load('orch-cards.js').OrchCards
+  const mine = { key: 'f', name: 'Flinki', current: false, projectId: 'flinki', online: false, agents: [] }
+  const html = C.cardsHtml([mine], 'flinki')
+  assert.match(html, /<span class="oc-tag">This dashboard<\/span>/)
+  assert.ok(!html.includes('data-oc-switch'), 'no Switch to the project already running')
+  assert.match(html, /class="oc-card offline current"/)
+  assert.match(C.cardsHtml([mine]), /data-oc-switch="flinki"/, 'no running project known: Switch, as before')
+  assert.match(C.cardsHtml([{ ...mine, projectId: null }], null), /data-oc-add="f"/, 'no project on either side is not a match')
+
+  const page = cardsPage({ first: { orchestrations: [mine], seq: 1 }, menu: { current: { id: 'flinki', name: 'Flinki' }, projects: [{ id: 'flinki', name: 'Flinki' }] } })
+  assert.match(page.el.innerHTML, /This dashboard/, 'create() reads the running project from the Project menu')
+})
+
+test('in its first minute offline a card says just offline, never offline · now', () => {
+  const C = load('shell.js', 'orch-cards.js').OrchCards
+  const html = C.cardsHtml([{ key: 'z', name: 'Old', online: false, lastSeen: new Date(Date.now() - 20_000).toISOString(), agents: [] }])
+  assert.match(html, /<span class="oc-state">offline<\/span>/)
+  assert.ok(!html.includes('now'))
 })
 
 test('orch-cards.js loads right after detect-watch.js and is in npm run check; detect.css uses only tokens styles.css defines', () => {
