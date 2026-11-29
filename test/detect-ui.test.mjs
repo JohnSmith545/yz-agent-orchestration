@@ -611,19 +611,48 @@ test('the rail project names carry their project id for the hover card', () => {
 })
 
 /**
- * project-usage.js on a stand-in page: names (elements with data-usage-key or data-usage-project, each with a box on
- * screen) that the test makes, puts on the page, swaps or takes off; a body that takes the card; a document that
- * records its listeners in order and dispatches to them; DetectWatch.last() answering `first`. A card is a stand-in
- * element holding the cardHtml string. detected(list, repaint?) sends the poll event with `repaint` run by a LATER
- * listener (orch-cards.js repaints in its own listener, added after this file loads), then lets the microtasks run.
+ * project-usage.js on a stand-in page. Elements are a small tree made by page.el({ tag, data, role, box, kids }):
+ * each has a dataset, attributes, a box on screen, and closest, querySelector, matches and contains that WALK the
+ * tree for exactly the selectors project-usage.js uses (an unknown selector throws), so a lookup that goes the wrong
+ * way finds nothing, as in a browser. page.put(...trees) puts trees on the page (page.tops); a node is connected
+ * while its top is on the page. The document records each listener with its phase and dispatches the capture ones,
+ * then page.own[type] (the target's own listener, which may stopPropagation as project-menu.js does on Escape),
+ * then the bubbling ones unless stopped. elementFromPoint gives the deepest connected node whose box holds the point.
+ * hover, leave, focus and blur send the events a browser would, with the pointer at the middle of the box.
+ * detected(list, repaint?) sends the poll event with `repaint` run by a LATER listener (orch-cards.js repaints in its
+ * own listener, added after this file loads), then lets the microtasks run. A card holds the cardHtml string.
  */
+const SELECT = {
+  '[data-usage-key]': n => n.dataset.usageKey !== undefined,
+  '[data-usage-project]': n => n.dataset.usageProject !== undefined,
+  '[role="menu"]': n => n.role === 'menu',
+  button: n => n.tag === 'button',
+}
+const matches = (n, sel) => sel.split(',').some(s => {
+  if (!SELECT[s.trim()]) throw new Error(`the stand-in page has no selector ${s}`)
+  return SELECT[s.trim()](n)
+})
+const BOX = { left: 100, top: 40, bottom: 60, width: 80, height: 20 }
+const NO_BOX = { left: 0, top: 0, bottom: 0, width: 0, height: 0 }
+
 function usagePage({ first, height = 800 }) {
-  const listeners = {}
-  const page = { names: [], cards: [] }
+  const listeners = []
+  const page = { tops: [], cards: [], own: {} }
+  const nodes = () => page.tops.flatMap(function walk(n) { return [n, ...n.kids.flatMap(walk)] })
   const document = {
-    addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
-    dispatchEvent: ev => { for (const fn of [...(listeners[ev.type] || [])]) fn(ev); return true },
-    querySelectorAll: () => page.names.slice(),
+    activeElement: null,
+    addEventListener: (type, fn, opts) => listeners.push({ type, fn, capture: opts === true || !!opts?.capture }),
+    dispatchEvent: ev => {
+      let stopped = false
+      ev.stopPropagation = () => { stopped = true }
+      const run = capture => listeners.filter(l => l.type === ev.type && l.capture === capture).forEach(l => l.fn(ev))
+      run(true)
+      page.own[ev.type]?.(ev)
+      if (!stopped) run(false)
+      return true
+    },
+    querySelectorAll: sel => nodes().filter(n => matches(n, sel)),
+    elementFromPoint: (x, y) => nodes().filter(({ box: b }) => b.width && x >= b.left && x < b.left + b.width && y >= b.top && y < b.bottom).pop() || null,
     createElement: () => {
       const holder = {}
       Object.defineProperty(holder, 'innerHTML', {
@@ -638,27 +667,35 @@ function usagePage({ first, height = 800 }) {
   }
   const window = { document, innerWidth: 1200, innerHeight: height, DetectWatch: { last: () => first } }
   vm.runInContext(read('project-usage.js'), vm.createContext({ window, document }))
-  page.make = (attr, value, box = { left: 100, top: 40, bottom: 60, width: 80, height: 20 }) => {
-    const a = {
-      dataset: { [camel(attr)]: value },
-      attrs: {},
-      box,
-      getBoundingClientRect: () => a.box,
-      setAttribute: (k, v) => { a.attrs[k] = v },
-      removeAttribute: k => { delete a.attrs[k] },
-      get isConnected() { return page.names.includes(a) },
-      contains: n => n === a,
-      closest: () => a,
-    }
-    return a
+
+  page.el = ({ tag = 'span', data = {}, role = null, box = NO_BOX, kids = [] } = {}) => {
+    const n = { tag, role, box, kids, parent: null, dataset: {}, attrs: {} }
+    for (const [k, v] of Object.entries(data)) n.dataset[camel(k)] = v
+    for (const k of kids) k.parent = n
+    n.getBoundingClientRect = () => n.box
+    n.setAttribute = (k, v) => { n.attrs[k] = v }
+    n.removeAttribute = k => { delete n.attrs[k] }
+    n.matches = sel => matches(n, sel)
+    n.closest = sel => { for (let m = n; m; m = m.parent) if (matches(m, sel)) return m; return null }
+    n.querySelector = sel => { for (const k of n.kids) { const f = matches(k, sel) ? k : k.querySelector(sel); if (f) return f } return null }
+    n.contains = o => { for (let m = o; m; m = m.parent) if (m === n) return true; return false }
+    Object.defineProperty(n, 'isConnected', { get: () => { let m = n; while (m.parent) m = m.parent; return page.tops.includes(m) } })
+    return n
   }
-  page.name = (...args) => { const a = page.make(...args); page.names.push(a); return a }
+  page.put = (...trees) => { page.tops.push(...trees); return trees[0] }
+  /** An orchestration card name (orch-cards.js): a button that is itself the name. */
+  page.name = (key, box = BOX) => page.put(page.el({ tag: 'button', data: { 'usage-key': key }, box }))
   page.send = (type, ev) => document.dispatchEvent({ type, ...ev })
+  page.hover = n => page.send('pointerover', { target: n, clientX: n.box.left + n.box.width / 2, clientY: n.box.top + n.box.height / 2 })
+  page.leave = n => page.send('pointerout', { target: n, relatedTarget: null })
+  page.focus = n => { document.activeElement = n; page.send('focusin', { target: n }) }
+  page.blur = n => { page.send('focusout', { target: n }); document.activeElement = null }
+  page.document = document
   page.detected = async (orchestrations, repaint) => {
-    const later = () => repaint?.()
-    document.addEventListener('detected', later)
+    const later = { type: 'detected', fn: () => repaint?.(), capture: false }
+    listeners.push(later)
     document.dispatchEvent({ type: 'detected', detail: { orchestrations, seq: 2 } })
-    listeners.detected.splice(listeners.detected.indexOf(later), 1)
+    listeners.splice(listeners.indexOf(later), 1)
     await settle()
   }
   return page
@@ -666,66 +703,183 @@ function usagePage({ first, height = 800 }) {
 
 const usageOf = (name, pct) => ({ key: `c:/w/${name.toLowerCase()}`, name, projectId: name.toLowerCase(), online: true, account: { email: `${name}@x.com` }, usage: { session: { pct, resetsAt: null }, week: null, fetchedAt: null } })
 
-test('hovering a name shows its card under it, described by it; leaving it, blur and Escape hide it', () => {
+test('hovering a name shows its card under it, described by it; leaving it and Escape hide it', () => {
   const odyssey = usageOf('Odyssey', 48)
   const page = usagePage({ first: { orchestrations: [odyssey], seq: 1 } })
-  const name = page.name('usage-key', odyssey.key)
-  page.send('pointerover', { target: name })
+  const name = page.name(odyssey.key)
+  page.hover(name)
   assert.equal(page.cards.length, 1)
   assert.match(page.cards[0].html, /48%/)
   assert.equal(name.attrs['aria-describedby'], 'puCard')
   assert.deepEqual(plain(page.cards[0].style), { left: '100px', top: '66px' })
-  page.send('pointerover', { target: name })
+  page.hover(name)
   assert.equal(page.cards.length, 1, 'moving within the name draws no second card')
-  page.send('pointerout', { target: name, relatedTarget: null })
+  page.leave(name)
   assert.equal(page.cards.length, 0)
   assert.equal(name.attrs['aria-describedby'], undefined)
 
-  const project = page.name('usage-project', 'odyssey')
-  page.send('focusin', { target: project })
-  assert.equal(page.cards.length, 1, 'a project id finds its orchestration too')
-  page.send('focusout', { target: project })
-  assert.equal(page.cards.length, 0)
-  page.send('focusin', { target: project })
+  page.hover(name)
   page.send('keydown', { key: 'Escape' })
   assert.equal(page.cards.length, 0)
-  assert.equal(project.attrs['aria-describedby'], undefined)
+  assert.equal(name.attrs['aria-describedby'], undefined)
 
-  page.send('pointerover', { target: page.name('usage-project', 'nope') })
+  page.hover(page.put(page.el({ data: { 'usage-project': 'nope' }, box: BOX })))
   assert.equal(page.cards.length, 0, 'nothing detected for that project: no card')
+})
+
+test('focusing an orchestration card name shows its card, described by it; blur hides it', () => {
+  const odyssey = usageOf('Odyssey', 48)
+  const page = usagePage({ first: { orchestrations: [odyssey], seq: 1 } })
+  const name = page.name(odyssey.key)
+  page.focus(name)
+  assert.equal(page.cards.length, 1)
+  assert.equal(name.attrs['aria-describedby'], 'puCard')
+  page.blur(name)
+  assert.equal(page.cards.length, 0)
+  assert.equal(name.attrs['aria-describedby'], undefined)
+})
+
+test('the rail Project button: focus finds the name inside it, the card hangs under that name, and the button is described by it', () => {
+  const page = usagePage({ first: { orchestrations: [usageOf('Odyssey', 48)], seq: 1 } })
+  const line = page.el({ data: { 'usage-project': 'odyssey' }, box: { left: 52, top: 14, bottom: 32, width: 120, height: 18 }, kids: [page.el({ box: { left: 52, top: 14, bottom: 32, width: 90, height: 18 } })] })
+  const button = page.put(page.el({ tag: 'button', box: { left: 8, top: 8, bottom: 56, width: 200, height: 48 }, kids: [page.el({ kids: [line] })] }))
+  page.focus(button)
+  assert.equal(page.cards.length, 1)
+  assert.deepEqual(plain(page.cards[0].style), { left: '52px', top: '38px' }, 'under the name, not the whole button')
+  assert.equal(button.attrs['aria-describedby'], 'puCard', 'the focused button is what a screen reader reads')
+  assert.equal(line.attrs['aria-describedby'], undefined)
+  page.blur(button)
+  assert.equal(page.cards.length, 0)
+  assert.equal(button.attrs['aria-describedby'], undefined)
+
+  page.focus(button)
+  assert.equal(page.cards.length, 1)
+  // project-menu.js paintButton rewrites the inside of the button while the button keeps focus
+  const repainted = page.el({ data: { 'usage-project': 'odyssey' }, box: line.box })
+  button.kids[0] = page.el({ kids: [repainted] })
+  button.kids[0].parent = button
+  page.blur(button)
+  assert.equal(page.cards.length, 0, 'blur still hides it after the name inside was redrawn')
+  assert.equal(button.attrs['aria-describedby'], undefined)
+
+  repainted.box = NO_BOX // a window under 720 px: the rail label is not drawn
+  page.focus(button)
+  assert.equal(page.cards.length, 0, 'no name on screen: no card, never one in the top corner')
+})
+
+test('a focused Project menu row does not open the card; hovering its name still does', () => {
+  const page = usagePage({ first: { orchestrations: [usageOf('Odyssey', 48)], seq: 1 } })
+  const name = page.el({ data: { 'usage-project': 'odyssey' }, box: BOX })
+  const row = page.el({ tag: 'button', box: { left: 90, top: 34, bottom: 70, width: 220, height: 36 }, kids: [page.el({ kids: [name] })] })
+  page.put(page.el({ role: 'menu', kids: [row] }))
+  page.focus(row)
+  assert.equal(page.cards.length, 0, 'arrowing through the menu covers no rows')
+  assert.equal(row.attrs['aria-describedby'], undefined)
+  page.hover(name)
+  assert.equal(page.cards.length, 1, 'hover only')
+})
+
+test('Escape inside the open Project menu hides the card: the menu stops it, so the card listens in the capture phase', () => {
+  const page = usagePage({ first: { orchestrations: [usageOf('Odyssey', 48)], seq: 1 } })
+  const name = page.el({ data: { 'usage-project': 'odyssey' }, box: BOX })
+  const row = page.el({ tag: 'button', kids: [name] })
+  page.put(page.el({ role: 'menu', kids: [row] }))
+  page.hover(name)
+  page.own.keydown = e => { if (e.key === 'Escape') e.stopPropagation() } // project-menu.js closing the menu
+  page.send('keydown', { key: 'Escape', target: row })
+  assert.equal(page.cards.length, 0)
+  assert.equal(name.attrs['aria-describedby'], undefined)
+})
+
+test('the pointer leaving does not hide a card that focus opened while its button still has focus', () => {
+  const odyssey = usageOf('Odyssey', 48)
+  const page = usagePage({ first: { orchestrations: [odyssey], seq: 1 } })
+  const name = page.name(odyssey.key)
+  page.focus(name)
+  page.hover(name)
+  page.leave(name)
+  assert.equal(page.cards.length, 1, 'still focused: still shown')
+  assert.equal(name.attrs['aria-describedby'], 'puCard')
+  page.blur(name)
+  assert.equal(page.cards.length, 0)
+
+  const line = page.el({ data: { 'usage-project': 'odyssey' }, box: { left: 52, top: 14, bottom: 32, width: 120, height: 18 } })
+  const button = page.put(page.el({ tag: 'button', box: { left: 8, top: 8, bottom: 56, width: 200, height: 48 }, kids: [line] }))
+  page.focus(button)
+  page.hover(line)
+  page.leave(line)
+  assert.equal(page.cards.length, 1, 'the rail button too')
+  assert.equal(button.attrs['aria-describedby'], 'puCard')
 })
 
 test('a name near the bottom of the window gets its card above it, and never past the right edge', () => {
   const odyssey = usageOf('Odyssey', 48)
   const page = usagePage({ first: { orchestrations: [odyssey], seq: 1 }, height: 700 })
-  const name = page.name('usage-key', odyssey.key, { left: 1100, top: 640, bottom: 660, width: 80, height: 20 })
-  page.send('pointerover', { target: name })
+  page.hover(page.name(odyssey.key, { left: 1100, top: 640, bottom: 660, width: 80, height: 20 }))
   assert.deepEqual(plain(page.cards[0].style), { left: '932px', top: '484px' })
 })
 
-test('a repaint that replaces the name keeps the card open, on the new name, with the new figures', async () => {
+test('a repaint that replaces the name under the pointer keeps the card open, on the new name, with the new figures', async () => {
   const odyssey = usageOf('Odyssey', 48)
   const page = usagePage({ first: { orchestrations: [odyssey], seq: 1 } })
-  const old = page.name('usage-key', odyssey.key)
-  page.send('pointerover', { target: old })
-  const next = page.make('usage-key', odyssey.key, { left: 120, top: 200, bottom: 220, width: 80, height: 20 })
+  const old = page.name(odyssey.key)
+  page.hover(old)
+  const next = page.el({ tag: 'button', data: { 'usage-key': odyssey.key }, box: { left: 110, top: 38, bottom: 62, width: 80, height: 24 } })
 
-  await page.detected([usageOf('Odyssey', 63)], () => { page.names = [next] })
+  await page.detected([usageOf('Odyssey', 63)], () => { page.tops = [next] })
   assert.equal(page.cards.length, 1, 'still open')
   assert.match(page.cards[0].html, /63%/, 'the new figures')
   assert.doesNotMatch(page.cards[0].html, /48%/)
   assert.equal(next.attrs['aria-describedby'], 'puCard', 'described by the new name')
   assert.equal(old.attrs['aria-describedby'], undefined)
-  assert.deepEqual(plain(page.cards[0].style), { left: '120px', top: '226px' }, 'under the new name')
+  assert.deepEqual(plain(page.cards[0].style), { left: '110px', top: '68px' }, 'under the new name')
 
-  page.send('pointerout', { target: next, relatedTarget: null })
+  page.leave(next)
   assert.equal(page.cards.length, 0, 'leaving the new name hides it')
 })
 
-test('a poll that keeps the same name refreshes its figures in place', async () => {
+test('a poll that moves the name away from the pointer closes a card the pointer opened', async () => {
+  const odyssey = usageOf('Odyssey', 48)
+  const fresh = usageOf('Fresh', 10)
+  const page = usagePage({ first: { orchestrations: [odyssey], seq: 1 } })
+  const old = page.name(odyssey.key)
+  page.hover(old)
+  // a new card came first: Odyssey moved down a row and Fresh is under the pointer now
+  await page.detected([fresh, odyssey], () => { page.tops = [page.el({ tag: 'button', data: { 'usage-key': fresh.key }, box: BOX }), page.el({ tag: 'button', data: { 'usage-key': odyssey.key }, box: { ...BOX, top: 200, bottom: 220 } })] })
+  assert.equal(page.cards.length, 0, 'no card left hanging under a name the pointer never entered')
+
+  page.hover(page.tops[1])
+  await page.detected([odyssey], () => { page.tops = [page.el({ tag: 'button', data: { 'usage-key': odyssey.key }, box: { ...BOX, top: 400, bottom: 420 } })] })
+  assert.equal(page.cards.length, 0, 'nothing under the pointer any more')
+})
+
+test('on a poll, a card focus opened refreshes while focus stays on its name, and closes once focus is no longer there', async () => {
+  const odyssey = usageOf('Odyssey', 48)
+  const page = usagePage({ first: { orchestrations: [odyssey], seq: 1 } })
+  const name = page.name(odyssey.key)
+  page.focus(name)
+  await page.detected([usageOf('Odyssey', 63)])
+  assert.match(page.cards[0].html, /63%/)
+  assert.equal(name.attrs['aria-describedby'], 'puCard')
+
+  // its card left the row: focus fell to the page, and a browser sends no focusout for a removed element
+  await page.detected([odyssey], () => { page.tops = []; page.document.activeElement = null })
+  assert.equal(page.cards.length, 0)
+  assert.equal(name.attrs['aria-describedby'], undefined)
+
+  const line = page.el({ data: { 'usage-project': 'odyssey' }, box: { left: 52, top: 14, bottom: 32, width: 120, height: 18 } })
+  const button = page.put(page.el({ tag: 'button', box: { left: 8, top: 8, bottom: 56, width: 200, height: 48 }, kids: [line] }))
+  page.focus(button)
+  await page.detected([usageOf('Odyssey', 70)])
+  assert.match(page.cards[0].html, /70%/, 'the rail button keeps its card across a poll')
+  assert.equal(button.attrs['aria-describedby'], 'puCard')
+  assert.equal(line.attrs['aria-describedby'], undefined)
+})
+
+test('a poll that keeps the same name under the pointer refreshes its figures in place', async () => {
   const page = usagePage({ first: { orchestrations: [usageOf('Odyssey', 48)], seq: 1 } })
-  const name = page.name('usage-project', 'odyssey')
-  page.send('pointerover', { target: name })
+  const name = page.put(page.el({ data: { 'usage-project': 'odyssey' }, box: BOX }))
+  page.hover(name)
   await page.detected([usageOf('Odyssey', 50)])
   assert.equal(page.cards.length, 1)
   assert.match(page.cards[0].html, /50%/)
@@ -735,19 +889,18 @@ test('a poll that keeps the same name refreshes its figures in place', async () 
 test('a name gone after a poll, one on the page but not on screen, or one whose orchestration is gone, hides the card', async () => {
   const odyssey = usageOf('Odyssey', 48)
   const page = usagePage({ first: { orchestrations: [odyssey], seq: 1 } })
-  const name = page.name('usage-key', odyssey.key)
-  page.send('pointerover', { target: name })
-  await page.detected([odyssey], () => { page.names = [] })
+  page.hover(page.name(odyssey.key))
+  await page.detected([odyssey], () => { page.tops = [] })
   assert.equal(page.cards.length, 0, 'the row no longer has it')
 
-  const again = page.name('usage-key', odyssey.key)
-  page.send('pointerover', { target: again })
-  again.box = { left: 0, top: 0, bottom: 0, width: 0, height: 0 } // its menu closed: on the page, not on screen
+  const again = page.name(odyssey.key)
+  page.hover(again)
+  again.box = NO_BOX // its menu closed: on the page, not on screen
   await page.detected([odyssey])
   assert.equal(page.cards.length, 0, 'never a card in the top corner')
 
-  again.box = { left: 100, top: 40, bottom: 60, width: 80, height: 20 }
-  page.send('pointerover', { target: again })
+  again.box = BOX
+  page.hover(again)
   assert.equal(page.cards.length, 1)
   await page.detected([])
   assert.equal(page.cards.length, 0, 'nothing detected for it any more')

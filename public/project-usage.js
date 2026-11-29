@@ -1,10 +1,16 @@
 // The usage card (the user, 2026-11-28: "upon hovering on that project name it should also show their usage session
-// and weekly"). Hovering or focusing any element with data-usage-key (an orchestration card name, orch-cards.js) or
+// and weekly"). Hovering any element with data-usage-key (an orchestration card name, orch-cards.js) or
 // data-usage-project (a project name in the rail's Project menu, project-menu.js) shows a small card: the Claude
 // account, Session (the 5 hour limit) and Weekly use with when each resets, and how long ago Claude Code read them.
 // Figures come from the last detection poll (detect-watch.js); nothing is fetched on hover.
-// Keyboard: it shows on focus and hides on blur and on Escape. It is a tooltip (role=tooltip, aria-describedby).
 // Desktop only: phone.html never loads it.
+//
+// ═══ KEYBOARD ═══ Focusing an orchestration card name, or the rail Project button (its name is a span INSIDE the
+// button, so focus looks inside it), shows the card; blur and Escape hide it. The rows of the open Project menu are
+// hover only, on purpose: a card under a focused row would cover the rows below while arrowing through the menu.
+// Escape is heard in the capture phase, because the Project menu stops it from bubbling when it closes.
+// It is a tooltip (role=tooltip): aria-describedby goes on the focused button, or on the hovered name. A card focus
+// opened stays when the pointer passes over and leaves, as long as its button keeps focus.
 //
 // The read time is Shell.ago (shell.js), the one short form for a past time (copy.test.mjs). A reset is in the
 // future, which Shell.ago does not do, so `span` says it in words (resets in 2 h 30 min). A figure read before its
@@ -12,9 +18,15 @@
 //
 // ⚠️ THE NAME CAN BE REPLACED UNDER AN OPEN CARD: orch-cards.js rewrites its row when any card changes (an offline
 // card's time does, about once a minute), so the element the card hangs under leaves the page. On every `detected`
-// event the card looks its name up again by the same data value, once every listener has run (orch-cards.js
-// listens after this file loads and repaints inside its listener): found, it shows the new figures under it;
-// gone, or no longer on screen (a closed menu), the card goes.
+// event, once every listener has run (orch-cards.js listens after this file loads and repaints inside its listener),
+// the card finds its name again by the same data value: the name under the pointer for a card the pointer opened,
+// the name focus stands for for one focus opened. Same value: the new figures, under that name. Otherwise (the name
+// is gone, off screen, or the poll moved it away from the pointer) the card goes: it never hangs under a name the
+// pointer never entered, where no pointerout would ever close it.
+// WHY elementFromPoint AND NOT :hover: a browser sets :hover on an element put under a resting pointer only at its
+// next hover update, after this task. Right after orch-cards.js repaints, the new name never matches :hover yet, so
+// the card would close on every repaint. elementFromPoint at the last pointer position hit-tests the layout as it
+// is now (the card itself has pointer-events: none, so it is never the hit).
 //
 //   PURE: ProjectUsage.cardHtml(orch, now) -> string, ProjectUsage.find(list, { key, project }) -> orch | null
 (() => {
@@ -55,17 +67,33 @@
   if (!window.document?.addEventListener) return
 
   const NAMES = '[data-usage-key], [data-usage-project]'
-  let shown = null // { el, card, attr, value }: the card on screen, the name it hangs under and that name's data value
+  /** The name a pointer is on: the element itself or one around it. */
+  const pointedName = n => n?.closest?.(NAMES) || null
+  /**
+   * The name a focused element stands for: itself or one around it (an orchestration card name), else for a button
+   * the name inside it (the rail Project button). Never for a row of a menu: those are hover only (see KEYBOARD).
+   */
+  const focusedName = n => pointedName(n) || (n?.matches?.('button') && !n.closest('[role="menu"]') ? n.querySelector(NAMES) : null)
+
+  // the card on screen: the name it hangs under (anchor), the element aria-describedby is on (owner), what opened it
+  // (via: hover or focus) and the data value of that name
+  let shown = null
+  // where the pointer last was: on a poll, a card the pointer opened stays only while the pointer is over its name
+  let px = null
+  let py = null
   const hide = () => {
     shown?.card.remove()
-    shown?.el.removeAttribute('aria-describedby')
+    shown?.owner.removeAttribute('aria-describedby')
     shown = null
   }
-  /** The card for `el` from `list`, under it (above it when there is no room below); nothing found or `el` off screen: no card. */
-  function show(el, list = window.DetectWatch?.last().orchestrations) {
-    const attr = el.dataset.usageKey !== undefined ? 'usageKey' : 'usageProject'
-    const o = find(list, { key: el.dataset.usageKey, project: el.dataset.usageProject })
-    const r = el.getBoundingClientRect()
+  /**
+   * The card for `anchor` from `list`, under it (above it when there is no room below), described to `owner`;
+   * nothing found or `anchor` off screen: no card.
+   */
+  function show(anchor, owner, via, list = window.DetectWatch?.last().orchestrations) {
+    const attr = anchor.dataset.usageKey !== undefined ? 'usageKey' : 'usageProject'
+    const o = find(list, { key: anchor.dataset.usageKey, project: anchor.dataset.usageProject })
+    const r = anchor.getBoundingClientRect()
     hide()
     if (!o || (!r.width && !r.height)) return
     const holder = document.createElement('div')
@@ -76,24 +104,37 @@
     const h = card.offsetHeight
     card.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left))}px`
     card.style.top = `${r.bottom + 6 + h + 8 > window.innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6}px`
-    el.setAttribute('aria-describedby', 'puCard')
-    shown = { el, card, attr, value: el.dataset[attr] }
+    owner.setAttribute('aria-describedby', 'puCard')
+    shown = { anchor, owner, via, card, attr, value: anchor.dataset[attr] }
   }
-  /** After a poll: the same name (or the one that replaced it) shows the new figures; no such name, no card. */
+  /** After a poll: the name under the pointer, or the one focus stands for, still with the same value: the new figures. */
   function reanchor(list) {
     if (!shown) return
-    const { el, attr, value } = shown
-    const at = el.isConnected && el.dataset[attr] === value ? el : [...document.querySelectorAll(NAMES)].find(n => n.dataset[attr] === value)
-    if (at) show(at, list)
+    const { attr, value, via } = shown
+    const owner = via === 'focus' ? document.activeElement : null
+    const at = via === 'focus' ? focusedName(owner) : px === null ? null : pointedName(document.elementFromPoint(px, py))
+    if (at && at.dataset[attr] === value) show(at, owner || at, via, list)
     else hide()
   }
 
-  const target = e => e.target.closest?.(NAMES)
-  document.addEventListener('pointerover', e => { const el = target(e); if (el && el !== shown?.el) show(el) })
-  document.addEventListener('pointerout', e => { if (shown && target(e) === shown.el && !shown.el.contains(e.relatedTarget)) hide() })
-  document.addEventListener('focusin', e => { const el = target(e); if (el) show(el) })
-  document.addEventListener('focusout', e => { if (shown && target(e) === shown.el) hide() })
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && shown) hide() })
+  document.addEventListener('pointermove', e => { px = e.clientX; py = e.clientY }, { passive: true })
+  document.addEventListener('pointerover', e => {
+    px = e.clientX
+    py = e.clientY
+    const at = pointedName(e.target)
+    if (at && at !== shown?.anchor) show(at, at, 'hover')
+  })
+  document.addEventListener('pointerout', e => {
+    if (!shown || pointedName(e.target) !== shown.anchor || shown.anchor.contains(e.relatedTarget)) return
+    if (shown.via === 'focus' && document.activeElement === shown.owner) return // focus opened it and still holds it
+    hide()
+  })
+  document.addEventListener('focusin', e => { const at = focusedName(e.target); if (at) show(at, e.target, 'focus') })
+  // by the owner, the focused element whose name focusedName found (inside it, for the rail Project button): the
+  // Project menu redraws the inside of that button (paintButton) while it keeps focus, so its name can be a new span
+  document.addEventListener('focusout', e => { if (shown?.via === 'focus' && e.target === shown.owner) hide() })
+  // capture: the open Project menu stops Escape from bubbling when it closes it, and the card must still hear it
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && shown) hide() }, true)
   // a microtask: it runs once this dispatch is over, after every later `detected` listener has repainted
   document.addEventListener('detected', e => { if (shown) Promise.resolve().then(() => reanchor(e.detail?.orchestrations)) })
 })()
