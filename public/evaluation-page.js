@@ -36,6 +36,10 @@
     // The header's Refresh reads every part again while this page shows (as subagents-page.js does). Wired here,
     // once: before the first open there is nothing to refresh.
     document.getElementById('refresh')?.addEventListener('click', () => showing && refresh())
+    // The scorecard's See these in the log sends `pipeline-log` { filter }; the Log is in the Agents page panel, which
+    // heard it while the scorecard sat on that page. Now it is here: go there, and the panel opens on that filter
+    // (pipeline-panel.js reads #/agents?log=<filter>).
+    section.addEventListener('pipeline-log', e => window.Shell?.go(`#/agents?log=${encodeURIComponent(e.detail?.filter || 'all')}`))
     mounted = true
   }
 

@@ -56,10 +56,11 @@ function page({ need = false } = {}) {
   const made = []
   const refreshed = []
   const strip = name => ({ create: el => (made.push([name, el.sel]), { refresh: () => refreshed.push(name) }) })
-  const section = { innerHTML: '', querySelector: sel => ({ sel }) }
+  const section = { innerHTML: '', querySelector: sel => ({ sel }), heard: {}, addEventListener: (type, fn) => (section.heard[type] = fn) }
   const timers = { live: new Set(), next: 1 }
   const refreshButton = { clicks: [], addEventListener: (type, fn) => type === 'click' && refreshButton.clicks.push(fn), click: () => refreshButton.clicks.forEach(fn => fn()) }
-  const window = { ScoreStrip: strip('score'), TimeStrip: strip('time'), TokenStrip: strip('tokens') }
+  const gone = []
+  const window = { ScoreStrip: strip('score'), TimeStrip: strip('time'), TokenStrip: strip('tokens'), Shell: { go: hash => gone.push(hash) } }
   if (need) window.EvalNeed = strip('need')
   const els = { evaluationView: section, refresh: refreshButton }
   vm.runInNewContext(read('evaluation-page.js'), {
@@ -68,7 +69,7 @@ function page({ need = false } = {}) {
     setInterval: () => (timers.live.add(timers.next), timers.next++),
     clearInterval: id => timers.live.delete(id),
   })
-  return { P: window.EvaluationPage, made, refreshed, section, timers, refreshButton }
+  return { P: window.EvaluationPage, made, refreshed, section, timers, refreshButton, gone }
 }
 
 test('the page header is the flask tile and a sentence, with no h1 of its own: the shell header holds the one h1', () => {
@@ -118,4 +119,17 @@ test('the header Refresh refreshes every part, but only while the Evaluation pag
   refreshButton.click()
   assert.deepEqual(refreshed, ['need', 'score', 'time', 'tokens'], 'back on the page: once per click, never twice')
   assert.equal(refreshButton.clicks.length, 1, 'wired once, however often the page opens')
+})
+
+// The scorecard's See these in the log (score-strip.js) sends `pipeline-log`; the Log it means is in the Agents page
+// panel. Before Task 5 the Agents copy of the strip sat inside that page and the panel heard it there; now the strip is
+// only here, so the page takes the click to #/agents?log=<filter>, where the panel opens on it (pipeline-panel.js).
+test('See these in the log goes to the Agents page with that filter for the panel Log', () => {
+  const { P, section, gone } = page()
+  P.open({})
+  assert.equal(typeof section.heard['pipeline-log'], 'function', 'the page listens for it')
+  section.heard['pipeline-log']({ detail: { filter: 'missed' } })
+  section.heard['pipeline-log']({ detail: { filter: 'a b&c' } })
+  section.heard['pipeline-log']({ detail: {} })
+  assert.deepEqual(gone, ['#/agents?log=missed', '#/agents?log=a%20b%26c', '#/agents?log=all'])
 })

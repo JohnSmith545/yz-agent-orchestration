@@ -1,4 +1,4 @@
-/* Pipeline time under the Pipeline score on the Agents page (time-strip.js, time-view.js). The head, the tiles and the
+/* Pipeline time under the Pipeline score on the Evaluation page (time-strip.js, time-view.js). The head, the tiles and the
    disclosures are the score's own classes (score.css psc-), so the two rows of tiles line up exactly and read as one
    system; this file adds only what the score has no use for: the units switch's place, the stage bar and its table,
    the bars per day, the per agent table. Every colour is a styles.css token (the stages take the timeline's --t-

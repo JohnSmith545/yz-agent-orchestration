@@ -105,6 +105,57 @@ test('the scorecard: each of the four counts has See these in the log, naming it
   assert.match(strip, /windowNow/)
 })
 
+// The scorecard lives on the Evaluation page only (Task 5 took its copy off the Agents page), so the panel's Log can
+// be read before any score strip exists. It must still count over the window this browser saved, not a bare 30 days.
+/** ScoreStrip.windowNow() with no strip created, over a stub localStorage (`saved`, or one that throws). */
+function windowBeforeAnyStrip(storage) {
+  const c = vm.createContext({ window: { localStorage: storage } })
+  for (const f of ['shell.js', 'app.js', 'score-view.js', 'score-strip.js']) vm.runInContext(read(f), c)
+  return c.window.ScoreStrip.windowNow()
+}
+const saved = v => ({ getItem: k => (k === 'agents.scoreWindow' ? v : null), setItem() {} })
+
+test('before the Evaluation page has opened, the Log counts over the saved window', () => {
+  assert.equal(windowBeforeAnyStrip(saved('7')), '7')
+  assert.equal(windowBeforeAnyStrip(saved('all')), 'all')
+  assert.equal(windowBeforeAnyStrip(saved(null)), '30', 'nothing saved: the default')
+  assert.equal(windowBeforeAnyStrip(saved('junk')), '30', 'a junk value: the default')
+  assert.equal(windowBeforeAnyStrip({ getItem() { throw new Error('blocked') } }), '30', 'blocked storage: the default')
+})
+
+test('the panel hears a window change from the Evaluation page: it listens on the document, not on its own page', () => {
+  const panel = read('pipeline-panel.js')
+  assert.match(panel, /document\.addEventListener\('score-window'/)
+  assert.doesNotMatch(panel, /page\?\.addEventListener\('score-window'/)
+})
+
+/** pipeline-panel.js in a vm with a stub Shell: returns the route listener it registers and what it dispatched. */
+function panelRoute() {
+  const sent = []
+  const listeners = []
+  const page = { dispatchEvent: e => sent.push(e) }
+  const window = { Shell: { onRoute: fn => listeners.push(fn), whenReady: (sel, fn) => fn({ sel }) } }
+  vm.runInNewContext(read('pipeline-panel.js'), {
+    window,
+    document: { querySelector: sel => (sel === '#agentsView .pl-page' ? page : null) },
+    CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail } },
+    setTimeout: fn => fn(),
+  })
+  return { listeners, sent }
+}
+
+test('#/agents?log=<filter> opens the panel on the Log with that filter, once the panel is drawn', () => {
+  const { listeners, sent } = panelRoute()
+  assert.equal(listeners.length, 1)
+  listeners[0]({ view: 'agents', params: { query: { log: 'missed' } } })
+  assert.deepEqual(sent.map(e => [e.type, e.detail?.filter]), [['pipeline-log', 'missed']])
+  sent.length = 0
+  listeners[0]({ view: 'agents', params: { query: { outputs: '' } } })
+  listeners[0]({ view: 'agents', params: {} })
+  listeners[0]({ view: 'flows', params: { query: { log: 'missed' } } })
+  assert.deepEqual(sent, [], 'only #/agents with a log query')
+})
+
 test('wired in: pipeline-log.js before pipeline-panel.js, checked by npm run check; classes not the palette ones', () => {
   const html = read('index.html')
   const at = s => html.indexOf(`<script src="${s}"></script>`)

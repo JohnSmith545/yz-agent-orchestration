@@ -138,16 +138,19 @@ test('the copy has no em dash and no NaN anywhere', () => {
 
 // ═══ wiring ═══
 
-test('wired in: the scripts after app.js, the stylesheet, npm run check, and the strip at the top of the Agents page', () => {
+// The full strip moved from the Agents page to the Evaluation page (the redesign, Task 5: Agents keeps only a brief,
+// brief-strip.js), so its slot is pinned there now: first of the three strips, right after Outputs still needed.
+test('wired in: the scripts after app.js, the stylesheet, npm run check, and the strip on the Evaluation page', () => {
   const html = read('index.html')
   const at = s => html.indexOf(`<script src="${s}"></script>`)
   assert.ok(at('score-view.js') > at('app.js') && at('score-strip.js') > at('score-view.js'), 'score-view.js, then score-strip.js')
   assert.match(html, /<link rel="stylesheet" href="score\.css">/)
   const pkg = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'package.json'), 'utf8'))
   for (const f of ['score.mjs', 'score-routes.mjs', 'public/score-view.js', 'public/score-strip.js']) assert.match(pkg.checkList, new RegExp(`node --check ${f.replace('.', '\\.')}`), f)
-  const page = read('agents-page.js')
-  assert.match(page, /<div class="pl-main">\s*<div class="psc" id="plScore"><\/div>/)
-  assert.match(page, /ScoreStrip/)
+  const page = read('evaluation-page.js')
+  assert.match(page, /<section class="ev-need" id="evNeed"[^>]*><\/section>\s*<div class="psc" id="evScore"><\/div>/)
+  assert.match(page, /ScoreStrip\?\.create\(section\.querySelector\('#evScore'\)\)/)
+  assert.doesNotMatch(read('agents-page.js'), /id="plScore"|ScoreStrip/, 'not on the Agents page any more')
 })
 
 test('the strip: every localStorage access in try/catch, text set through esc or textContent', () => {

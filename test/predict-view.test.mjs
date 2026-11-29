@@ -228,8 +228,9 @@ test('the help says what Snooze is for and that a group is one agent holding man
   assert.match(V.ALERTS_HELP, /3 or more/)
 })
 
-test('the Alerts line sits at the top of the Agents page, above Pipeline score', () => {
+// Pipeline score moved to the Evaluation page (redesign Task 5); the brief cards (#plBrief) took its place at the top.
+test('the Alerts line sits at the top of the Agents page, above the brief cards', () => {
   const src = read('public/agents-page.js')
   assert.ok(src.indexOf('id="plAlerts"') > 0)
-  assert.ok(src.indexOf('id="plAlerts"') < src.indexOf('id="plScore"'), 'the alerts come before the score')
+  assert.ok(src.indexOf('id="plAlerts"') < src.indexOf('id="plBrief"'), 'the alerts come before the brief')
 })

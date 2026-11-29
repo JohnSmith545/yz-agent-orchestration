@@ -266,6 +266,8 @@ scroll wheel, and click a node for details.
 The orchestration as a pipeline diagram, from **Request** to **Output**: the coordinator, each producing
 agent, **QA** and **Push**, with every ticket as a chip on the step it stands at now. Click a step for its
 details below the diagram; for an agent that is its card, with its subagents and a **Progress report**.
+Above the diagram, three brief cards show the **F1 score**, the **Time per job** and the **Tokens** of the last 30
+days, each with a bar per day and a link to **Evaluation**, where the full numbers are.
 
 - **Human task** is you. It sits to the right of Agent 1, in the same row. Work with no code changes goes there
   (the dashed `no code changes` lane). A flow with by-hand steps waits there until you tick them all; anything else
@@ -282,7 +284,7 @@ window built from the transcript and git (no model writes it).
 
 #### Pipeline time
 
-Under the **Pipeline score**, **Pipeline time** says how much work the agents finish and how long it takes. It counts
+On the **Evaluation** page, under the **Pipeline score**, **Pipeline time** says how much work the agents finish and how long it takes. It counts
 over the same period as the score: the score's **7 days | 30 days | All** switch sets both.
 
 - **Finished**: tickets finished in the period, and other jobs (finished flows with no ticket). Finished means what
@@ -714,7 +716,7 @@ These four help the agents get work right the first time.
   most seen first, each with why it was picked.
 - **The self-check.** Before an agent hands its work to QA, it answers a short checklist made of the house rules and
   those lessons, and says what is missing for any it could not tick. QA reads the answers and tests the claims. An
-  opened flow shows the checklist with its ticks. The **Correctness** tile on the Agents page scorecard shows how often
+  opened flow shows the checklist with its ticks. The **Correctness** tile on the Evaluation page scorecard shows how often
   work with a self-check was right the first time, against work without one (it says *Too few to trust* until there
   are 5 of each). To make the self-check a rule, set `"pipeline": { "requireSelfCheck": true }`: QA then refuses to
   start testing code that has none.
@@ -735,7 +737,7 @@ already record.
 
 - **What a flow cost.** Open a flow: its Output tab has a **Cost** block with its tokens and about what they cost at
   your configured prices (`Tokens so far` while it is open). The ? at the top of the flow says how it is counted.
-  On the Agents page, Pipeline tokens says how much of the period is on flows and how much is not on any flow.
+  On the Evaluation page, Pipeline tokens says how much of the period is on flows and how much is not on any flow.
 - **Estimates.** When a flow starts, the dashboard works out how long it will take and what it will cost from the
   most similar flows that finished before it: `about 1 h 10 min and $40, based on 5 similar flows`, with the range
   from the fastest to the slowest. With fewer than 3 similar flows it says **No estimate yet: too few similar
