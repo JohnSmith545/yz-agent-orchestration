@@ -81,7 +81,7 @@ The rail on the left holds the pages, in four groups. A thin line marks where ea
 | --- | --- | --- |
 | **Work** | Home, Flows, Tickets, Generators | what you hand out and follow |
 | **Agents** | Agents, Subagents, Orchestration bank, Routing | who does the work, and how it is shared out |
-| **Quality** | QA, Lessons, Learn | checking the work, and learning from it |
+| **Quality** | QA, Lessons, Learn, Evaluation | checking the work, and learning from it |
 | **History** | Timeline, Flow archive, Glossary | what happened, and the words for it |
 
 At the foot, always in view: **Ask**, the **Alerts** bell, **Spend today**, **Phone on** (only while phone access
