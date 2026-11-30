@@ -75,11 +75,18 @@ export function standupWindow(mode, now = new Date(), { fromDay = null } = {}) {
 export const LOOK_BACK_DAYS = 14
 
 /**
- * Whether the facts (standup-facts.mjs gatherFacts) show work in their window: commits, merges, unmerged branches or
- * flows, the four lists the window bounds. The tickets, What s next and what waits are NOT work: the window does not
- * bound them, so a quiet day has them too.
+ * Whether the facts (standup-facts.mjs gatherFacts) show work inside `span` (lastDayOnly): a commit, merge or flow
+ * time in it (latestWork). The tickets, What s next and what waits are NOT work: no window bounds them, so a quiet
+ * day has them too. An unmerged branch has no time of its own; its commits are in `commits`.
  */
-export const hasWork = f => ['commits', 'merges', 'unmerged', 'flows'].some(k => Array.isArray(f?.[k]) && f[k].length > 0)
+export const hasWork = (f, span) => latestWork(f, span) !== null
+
+/**
+ * The last working day ITSELF, out of a daily window: 00:00 of that day up to 00:00 today. Whether the day was quiet
+ * is decided here, so a commit this morning never hides a quiet day (it is still in the stand-up: the window runs on
+ * to now). On a Monday the span is Friday to Monday 00:00, so weekend work counts as not quiet.
+ */
+export const lastDayOnly = w => ({ from: w.from, to: startOf(new Date(w.to)).toISOString() })
 
 /** Where a quiet daily window looks back: 00:00 of LOOK_BACK_DAYS calendar days before its start, up to its start. */
 export function lookBackWindow(w) {
@@ -87,15 +94,18 @@ export function lookBackWindow(w) {
 }
 
 /**
- * The newest work time in the facts that falls inside `w`: a commit's or a merge's `at`, a flow's `updatedAt` or
- * `createdAt`. A Date, or null when there is none. Unmerged branches carry no time; their commits are in `commits`.
+ * The newest work time in the facts inside `w`, its start in and its end OUT (so work at exactly 00:00 of a quiet day
+ * never picks that day): a commit's or a merge's `at`, a flow's `updatedAt` (the one time gatherFacts passes on). A
+ * Date, or null when there is none. Unmerged branches carry no time; their commits are in `commits`.
+ * ⚠️ A commit's `at` is its AUTHOR date, while git picks the commits by COMMITTER date (--since, --until), so a
+ * rebased commit with an old author date can be missed here.
  */
 export function latestWork(f, w) {
   const lo = Date.parse(w.from)
   const hi = Date.parse(w.to)
   const list = k => (Array.isArray(f?.[k]) ? f[k] : [])
-  const times = [...list('commits').map(c => c?.at), ...list('merges').map(m => m?.at), ...list('flows').flatMap(x => [x?.updatedAt, x?.createdAt])]
+  const times = [...list('commits').map(c => c?.at), ...list('merges').map(m => m?.at), ...list('flows').map(x => x?.updatedAt)]
     .map(t => Date.parse(typeof t === 'string' ? t : ''))
-    .filter(t => !Number.isNaN(t) && t >= lo && t <= hi)
+    .filter(t => !Number.isNaN(t) && t >= lo && t < hi)
   return times.length ? new Date(Math.max(...times)) : null
 }

@@ -6,7 +6,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { dayLabel, hasWork, lastWorkingDay, latestWork, localDay, lookBackWindow, rangeLabel, standupWindow } from '../standup-window.mjs'
+import { dayLabel, hasWork, lastDayOnly, lastWorkingDay, latestWork, localDay, lookBackWindow, rangeLabel, standupWindow } from '../standup-window.mjs'
 
 /** A local time: 2026-11-25 is a Wednesday. Months are 1-based here, unlike Date. */
 const at = (y, mo, d, h = 10, mi = 12) => new Date(y, mo - 1, d, h, mi)
@@ -138,29 +138,66 @@ test('lookBackWindow: 14 calendar days before the daily window up to its start, 
 })
 
 const facts = (over = {}) => ({ commits: [], merges: [], unmerged: [], flows: [], tickets: [], next: [], waiting: [], ...over })
+const iso = (mo, d, h = 0, mi = 0) => new Date(2026, mo - 1, d, h, mi).toISOString()
 
-test('hasWork: commits, merges, unmerged branches or flows are work; tickets, next and waiting alone are not', () => {
-  assert.equal(hasWork(facts({ commits: [{ sha: 'a', at: '2026-11-24T10:00:00.000Z' }] })), true, 'commits only')
-  assert.equal(hasWork(facts({ merges: [{ sha: 'm', at: '2026-11-24T10:00:00.000Z' }] })), true, 'merges only')
-  assert.equal(hasWork(facts({ unmerged: [{ branch: 'fix/x', commits: 1 }] })), true, 'unmerged only')
-  assert.equal(hasWork(facts({ flows: [{ id: 'f1', updatedAt: '2026-11-24T10:00:00.000Z' }] })), true, 'flows only')
-  assert.equal(hasWork(facts({ tickets: [{ id: 'FLA-1' }], next: [{ id: 'FLA-1' }], waiting: [{ kind: 'ask' }] })), false, 'tickets and waiting are not work')
-  assert.equal(hasWork(facts()), false, 'nothing')
-  assert.equal(hasWork({}), false, 'missing lists are empty')
-  assert.equal(hasWork(null), false)
+test('lastDayOnly: the last working day itself, from its 00:00 to 00:00 today, never this morning', () => {
+  const w = standupWindow('daily', at(2026, 11, 25, 10, 12)) // Wednesday
+  assert.deepEqual(lastDayOnly(w), { from: iso(11, 24), to: iso(11, 25) })
+  const mon = standupWindow('daily', at(2026, 11, 23, 9)) // Monday: Friday 00:00 to Monday 00:00, the weekend in it
+  assert.deepEqual(lastDayOnly(mon), { from: iso(11, 20), to: iso(11, 23) })
+})
+
+test('hasWork: a commit, merge or flow time in the span is work; tickets, next, waiting and unmerged alone are not', () => {
+  const day = { from: iso(11, 24), to: iso(11, 25) } // Tue 24 Nov
+  assert.equal(hasWork(facts({ commits: [{ sha: 'a', at: iso(11, 24, 10) }] }), day), true, 'commits only')
+  assert.equal(hasWork(facts({ merges: [{ sha: 'm', at: iso(11, 24, 18) }] }), day), true, 'merges only')
+  assert.equal(hasWork(facts({ flows: [{ id: 'f1', updatedAt: iso(11, 24, 23, 59) }] }), day), true, 'flows only')
+  assert.equal(hasWork(facts({ tickets: [{ id: 'FLA-1' }], next: [{ id: 'FLA-1' }], waiting: [{ kind: 'ask' }] }), day), false, 'tickets and waiting are not work')
+  assert.equal(hasWork(facts({ unmerged: [{ branch: 'fix/x', commits: 1 }] }), day), false, 'an unmerged branch has no time of its own: its commits are in commits')
+  assert.equal(hasWork(facts({ commits: [{ sha: 'b', at: iso(11, 25, 9) }] }), day), false, 'a commit this morning is not work ON the last working day')
+  assert.equal(hasWork(facts(), day), false, 'nothing')
+  assert.equal(hasWork({}, day), false, 'missing lists are empty')
+  assert.equal(hasWork(null, day), false)
 })
 
 test('latestWork: the newest commit, merge or flow time inside the window, or null', () => {
-  const w = { from: new Date(2026, 10, 10).toISOString(), to: new Date(2026, 10, 24).toISOString() }
-  const t = (d, h) => new Date(2026, 10, d, h).toISOString()
+  const w = { from: iso(11, 10), to: iso(11, 24) }
   assert.equal(latestWork(facts(), w), null)
   assert.equal(latestWork(facts({ tickets: [{ id: 'FLA-1' }], waiting: [{ kind: 'ask' }] }), w), null, 'tickets and waiting carry no work time')
   const f = facts({
-    commits: [{ at: t(18, 9) }, { at: t(12, 9) }],
-    merges: [{ at: t(19, 8) }],
-    flows: [{ updatedAt: t(30, 9), createdAt: t(17, 9) }, { updatedAt: 'nope', createdAt: t(19, 15) }],
+    commits: [{ at: iso(11, 18, 9) }, { at: iso(11, 12, 9) }],
+    merges: [{ at: iso(11, 19, 8) }],
+    flows: [{ updatedAt: iso(11, 30, 9) }, { updatedAt: 'nope' }, { updatedAt: iso(11, 19, 15) }],
   })
-  assert.equal(latestWork(f, w)?.toISOString(), t(19, 15), 'a flow update after the window is left out; its other times count')
-  assert.equal(latestWork(facts({ commits: [{ at: t(9, 23) }, { at: t(11, 1) }] }), w)?.toISOString(), t(11, 1), 'before the window is left out')
-  assert.equal(latestWork(facts({ merges: [{ at: t(20, 7) }] }), w)?.toISOString(), t(20, 7), 'merges only')
+  assert.equal(latestWork(f, w)?.toISOString(), iso(11, 19, 15), 'a flow update after the window and a bad time are left out')
+  assert.equal(latestWork(facts({ commits: [{ at: iso(11, 9, 23) }, { at: iso(11, 11, 1) }] }), w)?.toISOString(), iso(11, 11, 1), 'before the window is left out')
+  assert.equal(latestWork(facts({ merges: [{ at: iso(11, 20, 7) }] }), w)?.toISOString(), iso(11, 20, 7), 'merges only')
+  assert.equal(latestWork(facts({ flows: [{ updatedAt: iso(11, 30), createdAt: iso(11, 15) }] }), w), null, 'only updatedAt counts: gatherFacts passes nothing else on')
+})
+
+test('latestWork: the window s start is in, its end is out, so work at 00:00 of the quiet day never picks the quiet day', () => {
+  const w = { from: iso(11, 10), to: iso(11, 24) }
+  assert.equal(latestWork(facts({ commits: [{ at: iso(11, 10) }] }), w)?.toISOString(), iso(11, 10), 'the start is in')
+  assert.equal(latestWork(facts({ commits: [{ at: iso(11, 24) }, { at: iso(11, 23, 16) }] }), w)?.toISOString(), iso(11, 23, 16), 'exactly 00:00 of the end is out')
+  assert.equal(latestWork(facts({ merges: [{ at: iso(11, 24) }] }), w), null)
+})
+
+test('across the late October clock change (Europe/London): the look-back and the fallback start at LOCAL midnights', () => {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  process.env.TZ = 'Europe/London' // clocks go back on Sun 25 Oct 2026
+  try {
+    const w = standupWindow('daily', at(2026, 11, 9, 9)) // Monday 9 Nov: from Friday 6 Nov, in GMT
+    assert.equal(w.from, '2026-11-06T00:00:00.000Z')
+    const back = lookBackWindow(w)
+    assert.equal(back.from, '2026-10-22T23:00:00.000Z', '00:00 BST on Fri 23 Oct, not 01:00 as 14 days of milliseconds would give')
+    assert.equal(new Date(back.from).getHours(), 0)
+    assert.equal(localDay(new Date(back.from)), '2026-10-23')
+    const latest = latestWork(facts({ commits: [{ at: '2026-10-23T14:00:00.000Z' }] }), back)
+    const fell = standupWindow('daily', at(2026, 11, 9, 9), { fromDay: latest })
+    assert.equal(fell.from, '2026-10-22T23:00:00.000Z')
+    assert.equal(fell.heading, 'Stand up, Fri 23 Oct')
+    assert.equal(fell.label, 'Covers Fri 23 Oct to now (nothing on Fri 6 Nov)')
+  } finally {
+    process.env.TZ = zone
+  }
 })

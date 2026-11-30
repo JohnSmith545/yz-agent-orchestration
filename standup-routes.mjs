@@ -25,9 +25,10 @@
 // - The run's id is written into the end line and the archive, AFTER the response ends and never able to fail it, as
 //   script-routes.mjs does. A browser that goes away cancels the run, which kills the child.
 // - The window comes from the injected clock (`now`), so "daily" on a Monday covers Friday in the tests too.
-// - A daily stand-up whose last working day had no work (no commits, merges or flows) covers the latest earlier day
-//   that had some, up to 14 days back, until now; the facts line and the archive carry that wider window, with
-//   `fallback: { from }` naming the quiet day. Weekly never looks back, and a failed look-back never fails the run.
+// - A daily stand-up whose last working day had no work (no commits, merges or flows ON that day: work this morning
+//   does not count) covers the latest earlier day that had some, up to 14 days back, until now; the facts line and
+//   the archive carry that wider window, with `fallback: { from }` naming the quiet day. Weekly never looks back, and
+//   a failed look-back never fails the run.
 // - Its busy flag is its own: a stand-up and a prompt can be written at the same time, but never two stand-ups.
 
 import { originAllowed } from './local-origin.mjs'
@@ -36,7 +37,7 @@ import { leftLine, readLine, factsText } from './standup-text.mjs'
 import { ARCHIVE_DIR, ARCHIVE_LIMITS, isDay, listDays, newRunId, readDay, ticketHistory, ticketId, ticketsMentioned, todayRuns } from './standup-archive.mjs'
 import { DEFAULT_TICKET_URL, ticketLink } from './standup-facts.mjs'
 import { systemPrompt } from './standup-prompt.mjs'
-import { MODES, hasWork, latestWork, lookBackWindow, standupWindow } from './standup-window.mjs'
+import { MODES, hasWork, lastDayOnly, latestWork, lookBackWindow, standupWindow } from './standup-window.mjs'
 
 const GENERATE = '/api/standup/generate'
 const LOG = '/api/standup/log'
@@ -150,7 +151,8 @@ export function makeStandupRoute({
       write({ type: 'error', error: NO_FACTS })
       return end()
     }
-    if (mode === 'daily' && !hasWork(f)) ({ window, f } = await fallBack(window, f, at))
+    // quiet is decided on the last working day ITSELF: one commit this morning must not hide a quiet day
+    if (mode === 'daily' && !hasWork(f, lastDayOnly(window))) ({ window, f } = await fallBack(window, f, at))
     const read = { line: readLine(f), left: leftLine(f) }
     write({
       type: 'facts', mode, window: windowPart(window), read: read.line, left: read.left, ticketListAt: f.ticketListAt, skipped: f.skipped,

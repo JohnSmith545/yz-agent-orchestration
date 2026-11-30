@@ -38,13 +38,13 @@ function stubGenerate(text, opts) {
   return { done: run.done, cancel: run.cancel }
 }
 
-/** Facts as standup-facts.mjs makes them, for whatever window the route asks for. */
+/** Facts as standup-facts.mjs makes them, for whatever window the route asks for: one commit at the window s start. */
 let gathered = []
 async function stubFacts(window) {
   gathered.push(window)
   return {
     mode: window.mode, window, author: 'Yz31LL', name: 'Yz31LL', project: 'flinki-v2', base: 'origin/dev',
-    commits: [{ sha: 'c1', at: window.to, branch: 'fix/fla-1', subject: 'fix: a thing', ids: ['FLA-1'] }], merges: [], unmerged: [],
+    commits: [{ sha: 'c1', at: window.from, branch: 'fix/fla-1', subject: 'fix: a thing', ids: ['FLA-1'] }], merges: [], unmerged: [],
     tickets: [{ id: 'FLA-1', title: 'A thing', state: 'Started', mine: true, known: true, link: 'https://x/FLA-1', line: 'FLA-1: A thing — https://x/FLA-1' }],
     next: [], flows: [], waiting: [], ticketListAt: new Date(2026, 10, 12, 9).toISOString(), skipped: [{ title: 'Flows', why: 'The flows could not be read.' }], builtAt: window.to,
   }
@@ -323,7 +323,22 @@ const finish = async pending => {
   return lines(await (await pending).text())
 }
 
-test('a last working day with work: no look-back, exactly ONE facts call', async () => {
+test('a last working day with work: no look-back, exactly ONE facts call, even with a commit this morning too', async () => {
+  const calls = []
+  const facts = async w => (calls.push(w.from), { ...(await quiet(w)), commits: [
+    { sha: 'c2', at: new Date(2026, 10, 25, 9).toISOString(), branch: 'x', subject: 'this morning', ids: [] },
+    { sha: 'c1', at: new Date(2026, 10, 24, 15).toISOString(), branch: 'x', subject: 'on Tuesday', ids: [] },
+  ] })
+  await onRoute(facts, async send => {
+    const got = await finish(send({ mode: 'daily' }))
+    assert.deepEqual(calls, [TUE])
+    assert.equal(got[0].window.from, TUE)
+    assert.equal(got[0].window.fallback, undefined)
+    assert.equal(got[0].counts.commits, 2)
+  })
+})
+
+test('the default stub day has work: no look-back, exactly ONE facts call', async () => {
   await onRoute(stubFacts, async send => {
     const got = await finish(send({ mode: 'daily' }))
     assert.equal(gathered.length, 1)
@@ -358,6 +373,40 @@ test('a quiet last working day with work on Thursday: the stand-up covers Thursd
     assert.equal(got.at(-1).type, 'done')
     const [e] = await logged(1)
     assert.deepEqual(e.window, w, 'the archive keeps the same window')
+  })
+})
+
+test('regression: a quiet Tuesday plus a commit at 09:00 Wednesday still falls back to Thursday, and this morning stays in', async () => {
+  const morning = { sha: 'c9', at: new Date(2026, 10, 25, 9).toISOString(), branch: 'x', subject: 'this morning', ids: [] }
+  const calls = []
+  const facts = async w => {
+    calls.push(w.from)
+    if (w.from === TUE) return { ...(await quiet(w)), commits: [morning], unmerged: [{ branch: 'x', commits: 1, pushed: false, ids: [] }] }
+    if (w.from === LOOK_FROM) return { ...(await quiet(w)), flows: [{ id: 'f1', title: 'A flow', status: 'done', agent: 'a', tickets: ['FLA-1'], updatedAt: new Date(2026, 10, 19, 11).toISOString() }] }
+    return { ...(await quiet(w)), commits: [morning] }
+  }
+  await onRoute(facts, async send => {
+    const got = await finish(send({ mode: 'daily' }))
+    assert.deepEqual(calls, [TUE, LOOK_FROM, THU])
+    assert.equal(got[0].window.from, THU)
+    assert.equal(got[0].window.to, NOW.toISOString(), 'it runs to now')
+    assert.equal(got[0].window.label, 'Covers Thu 19 Nov to now (nothing on Tue 24 Nov)')
+    assert.equal(got[0].counts.commits, 1, 'this morning s commit is in')
+  })
+})
+
+test('work at exactly 00:00 of the quiet day is not earlier work: the original window, and no third read', async () => {
+  const calls = []
+  const facts = async w => {
+    calls.push(w.from)
+    if (w.from === LOOK_FROM) return { ...(await quiet(w)), merges: [{ sha: 'm', at: TUE, number: 1, branch: 'x', ids: [] }] }
+    return quiet(w)
+  }
+  await onRoute(facts, async send => {
+    const got = await finish(send({ mode: 'daily' }))
+    assert.deepEqual(calls, [TUE, LOOK_FROM])
+    assert.equal(got[0].window.from, TUE)
+    assert.equal(got[0].window.fallback, undefined)
   })
 })
 
