@@ -10,6 +10,8 @@
 /* the sentence beside the tile; no heading here, the shell's page header holds the one h1 */
 .ev-sub { margin: 0; min-width: 0; color: var(--muted); font-size: 13px; }
 .ev-grid { display: flex; flex-direction: column; gap: 16px; }
+/* #/evaluation?part=time (evaluation-page.js) lands a strip clear of the sticky page header */
+#evScore, #evTime, #evTokens { scroll-margin-top: calc(var(--header-h) + 16px); }
 
 /* Outputs still needed: one card, a margin switch, the big number, then a row per score with a ring or a check. */
 .ev-need { position: relative; border-radius: var(--radius-card); border: 1px solid var(--line); background: var(--surface); overflow: hidden; }

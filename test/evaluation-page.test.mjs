@@ -52,16 +52,21 @@ test('the Evaluation page mounts the three full strips', () => {
 })
 
 /** evaluation-page.js in a vm with stub strips, a stub section, the header Refresh button and countable timers. */
-function page({ need = false } = {}) {
+function page({ need = false, keep = false } = {}) {
   const made = []
   const refreshed = []
   const strip = name => ({ create: el => (made.push([name, el.sel]), { refresh: () => refreshed.push(name) }) })
-  const section = { innerHTML: '', querySelector: sel => ({ sel }), heard: {}, addEventListener: (type, fn) => (section.heard[type] = fn) }
+  const scrolled = []
+  const section = { innerHTML: '', querySelector: sel => ({ sel, scrollIntoView: o => scrolled.push([sel, o]) }), heard: {}, addEventListener: (type, fn) => (section.heard[type] = fn) }
   const timers = { live: new Set(), next: 1 }
   const refreshButton = { clicks: [], addEventListener: (type, fn) => type === 'click' && refreshButton.clicks.push(fn), click: () => refreshButton.clicks.forEach(fn => fn()) }
   const gone = []
   const window = { ScoreStrip: strip('score'), TimeStrip: strip('time'), TokenStrip: strip('tokens'), Shell: { go: hash => gone.push(hash) } }
   if (need) window.EvalNeed = strip('need')
+  // ScrollKeep (scroll-keep.js): records what it was asked to keep in view, and each stop()
+  const kept = []
+  const stops = []
+  if (keep) window.ScrollKeep = { to: find => (kept.push(find()?.sel), () => stops.push(kept.length)) }
   const els = { evaluationView: section, refresh: refreshButton }
   vm.runInNewContext(read('evaluation-page.js'), {
     window,
@@ -69,7 +74,7 @@ function page({ need = false } = {}) {
     setInterval: () => (timers.live.add(timers.next), timers.next++),
     clearInterval: id => timers.live.delete(id),
   })
-  return { P: window.EvaluationPage, made, refreshed, section, timers, refreshButton, gone }
+  return { P: window.EvaluationPage, made, refreshed, section, timers, refreshButton, gone, scrolled, kept, stops }
 }
 
 test('the page header is the flask tile and a sentence, with no h1 of its own: the shell header holds the one h1', () => {
@@ -132,4 +137,51 @@ test('See these in the log goes to the Agents page with that filter for the pane
   section.heard['pipeline-log']({ detail: { filter: 'a b&c' } })
   section.heard['pipeline-log']({ detail: {} })
   assert.deepEqual(gone, ['#/agents?log=missed', '#/agents?log=a%20b%26c', '#/agents?log=all'])
+})
+
+// Regression (final review, 2026-12-01): the brief's Pipeline time and Pipeline tokens links both opened the top of
+// this page, where neither strip is. #/evaluation?part=time (or tokens, or score) lands on that strip, through
+// ScrollKeep (scroll-keep.js), which keeps it there while Outputs still needed, above it, draws and pushes it down.
+test('?part=time, tokens or score keeps that strip in view through ScrollKeep; closing the page lets go', () => {
+  for (const [part, sel] of [['time', '#evTime'], ['tokens', '#evTokens'], ['score', '#evScore']]) {
+    const { P, kept, stops, scrolled } = page({ need: true, keep: true })
+    P.open({ part })
+    assert.deepEqual(kept, [sel], part)
+    assert.deepEqual(scrolled, [], part + ': ScrollKeep does the scrolling')
+    P.close()
+    assert.deepEqual(stops, [1], part + ': a page left behind never pulls the window')
+  }
+})
+
+test('a second open lets go of the first landing before it holds the next', () => {
+  const { P, kept, stops } = page({ keep: true })
+  P.open({ part: 'time' })
+  P.open({ part: 'tokens' })
+  assert.deepEqual(kept, ['#evTime', '#evTokens'])
+  assert.deepEqual(stops, [1], 'the first stop() ran before the second landing was asked for')
+  P.open({})
+  assert.equal(stops.length, 2, 'an open with no part lets go too')
+})
+
+test('without ScrollKeep the strip is scrolled to once; no part, or one it does not know, scrolls nothing', () => {
+  const { P, scrolled } = page()
+  P.open({ part: 'time' })
+  assert.deepEqual(scrolled.map(([at, o]) => [at, { ...o }]), [['#evTime', { block: 'start' }]])
+  for (const q of [{}, { part: 'nope' }, { part: '__proto__' }, { part: 'toString' }]) {
+    const one = page({ keep: true })
+    one.P.open(q)
+    assert.deepEqual(one.kept, [], JSON.stringify(q))
+    assert.deepEqual(one.scrolled, [], JSON.stringify(q))
+  }
+})
+
+test('the brief links route: #/evaluation?part=time opens Evaluation with that part, its rail link lit', () => {
+  const { Shell } = withShell()
+  for (const part of ['time', 'tokens']) {
+    const r = Shell.resolve(`#/evaluation?part=${part}`)
+    assert.equal(r.view, 'evaluation')
+    assert.equal(r.params.query.part, part)
+    assert.equal(r.redirect, null)
+    assert.equal(Shell.railFor(r), 'evaluation')
+  }
 })

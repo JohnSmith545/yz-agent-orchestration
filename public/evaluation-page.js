@@ -4,7 +4,8 @@
 // Agents page used to show (score-strip.js, time-strip.js, token-strip.js), moved here unchanged. The Agents page
 // keeps a brief of them (brief-strip.js).
 //
-//   EvaluationPage.open(params)   the shell calls it when #/evaluation shows
+//   EvaluationPage.open(query)    the shell calls it when #/evaluation shows; #/evaluation?part=time (or tokens, or
+//                                 score) lands on that strip, as the Agents page brief links do (brief-view.js)
 //   EvaluationPage.close()        and this when another page shows
 (() => {
   const REFRESH_MS = 60_000
@@ -12,6 +13,11 @@
   let showing = false
   let parts = []
   let timer = null
+  // ?part= to the strip it names. A plain object lookup by own key only: ?part=__proto__ names nothing.
+  const PARTS = { score: '#evScore', time: '#evTime', tokens: '#evTokens' }
+  const partOf = q => (Object.hasOwn(PARTS, q?.part) ? PARTS[q.part] : null)
+  let keep = null // ScrollKeep's stop() while a ?part= landing is held
+  const letGo = () => { keep?.(); keep = null }
 
   function mount() {
     const section = document.getElementById('evaluationView')
@@ -45,16 +51,29 @@
 
   const refresh = () => parts.forEach(p => p.refresh())
 
+  /** Lands the strip a ?part= names. ScrollKeep (scroll-keep.js) puts it under the sticky page header and KEEPS it
+   *  there while Outputs still needed, above it, draws and pushes it down; it lets go at the first scroll, click or
+   *  key. Without it, one plain scroll (evaluation.css gives the strips a scroll margin for the header). */
+  function land(sel) {
+    letGo()
+    if (!sel) return
+    const find = () => document.getElementById('evaluationView')?.querySelector(sel)
+    if (window.ScrollKeep) keep = window.ScrollKeep.to(find)
+    else find()?.scrollIntoView?.({ block: 'start' })
+  }
+
   window.EvaluationPage = {
-    open() {
+    open(query = {}) {
       if (!mounted) mount()
       showing = true
       refresh()
       clearInterval(timer)
       timer = setInterval(refresh, REFRESH_MS)
+      land(partOf(query))
     },
     close() {
       showing = false
+      letGo() // a page left behind never pulls the window
       clearInterval(timer)
       timer = null
     },
