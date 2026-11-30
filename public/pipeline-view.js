@@ -17,6 +17,7 @@
 //   PipelineView.nodeInner(node, opts)    PURE: the inside of one box (its role icon tile, its name, a red mark
 //                                         for pushes outside QA, +N, the chips, and the green pill of the
 //                                         subagents running under it, agent-window-view.js pillHtml), for the tests
+//   PipelineView.labelSvg(label)          PURE: one edge label as SVG text; one that says failed is marked is-bad
 //
 // A click on a chip is onChip(ticketId) (the page opens its explanation on Flows); a click anywhere else on
 // a box is onNode(nodeId). Each box's name is a button, so Tab and Enter reach every node. The Human task box (role
@@ -72,7 +73,9 @@
 
   function labelSvg(l) {
     const rot = l.rotate ? ` transform="rotate(${l.rotate} ${l.x} ${l.y})"` : ''
-    return `<text class="pl-elabel" x="${l.x}" y="${l.y}" text-anchor="${l.anchor}"${rot} data-edges="${l.edges.join(' ')}">${esc(l.text)}</text>`
+    // a label that says failed is drawn in the bad colour (pipeline.css .is-bad), as in the design; colour only
+    const bad = l.text === 'failed' ? ' is-bad' : ''
+    return `<text class="pl-elabel${bad}" x="${l.x}" y="${l.y}" text-anchor="${l.anchor}"${rot} data-edges="${l.edges.join(' ')}">${esc(l.text)}</text>`
   }
 
   function create(box, { onNode = () => {}, onChip = () => {}, humanReview = false } = {}) {
@@ -242,5 +245,5 @@
     }
   }
 
-  window.PipelineView = { create, nodeInner, signature }
+  window.PipelineView = { create, nodeInner, signature, labelSvg }
 })()

@@ -1,12 +1,15 @@
 /* The Agents page (#/agents): the orchestration diagram (pipeline-view.js), its details pane
    (pipeline-details.js) and the pull-out panel (pipeline-panel.js). Minimal on purpose: neutral boxes with a
-   hairline, generous room, and colour only for meaning: green passed, red failed, and ONE accent for the
-   selected ticket's path. Every colour is a styles.css token, so light and dark both follow. */
+   hairline, generous room, and colour only for meaning: green passed (and a green dot on a busy agent box), red
+   failed (a failed edge label too), and ONE accent for the selected ticket's path and the selected box, which also
+   gets a soft accent ring. Every colour is a styles.css token, so light and dark both follow. */
 
 #agentsView { --pl-panel-w: 320px; --pl-edge: color-mix(in srgb, var(--muted) 55%, var(--line-strong)); }
 
 .pl-page { position: relative; }
-.pl-main { min-width: 0; }
+/* The main column is a size container, so the brief row over the diagram (brief.css) stacks against the column it
+   has, not against the window: the open panel narrows it without the window changing. Containment only, no size. */
+.pl-main { min-width: 0; container-type: inline-size; }
 
 /* ─── the diagram ──────────────────────────────────────────────────────────── */
 
@@ -20,9 +23,11 @@
 .pl-canvas { position: relative; transform-origin: 0 0; }
 .pl-svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
 
-/* the redesign's lines are its quieter lineDim (--line-dim); the arrow heads keep --pl-edge so each arrow still
-   reads, and the selected path (below) lifts both to the accent */
-.pl-line { fill: none; stroke: var(--line-dim); stroke-width: 1.5; transition: stroke .15s ease, opacity .15s ease; }
+/* The lines and their arrow heads share --pl-edge, so a line never reads fainter than its own head. Only the rework
+   loops (pipeline-layout.js edge kinds: main, skip, rework) take the redesign's quieter lineDim, and the selected
+   path (below) lifts every line to the accent. */
+.pl-line { fill: none; stroke: var(--pl-edge); stroke-width: 1.5; transition: stroke .15s ease, opacity .15s ease; }
+.k-rework .pl-line { stroke: var(--line-dim); }
 .pl-head { fill: var(--pl-edge); stroke: none; transition: fill .15s ease; }
 .pl-edge { transition: opacity .15s ease; }
 .k-skip .pl-line { stroke-dasharray: 5 4; }
@@ -31,6 +36,9 @@
   paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round;
   transition: fill .15s ease, opacity .15s ease;
 }
+/* a label that says failed (pipeline-view.js labelSvg marks it) is in the bad colour, as in the design; on the
+   selected path .pl-elabel.on, further down, still turns it to the accent */
+.pl-elabel.is-bad { fill: var(--bad); }
 
 /* The approved redesign's box: the 12 px radius and a role icon tile at the start of the head. Only the look
    changes: every size and place is still pipeline-layout.js's (HEAD_H 36, CHIP_H 24), and the 22 px tile sits
@@ -69,6 +77,9 @@
 /* pushed outside QA today: the one red mark a node can carry */
 .pl-mark, .pl-push-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--bad); }
 .pl-more { flex: none; color: var(--muted); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+/* the design's working dot: a small green dot at the end of a busy agent box's head (pipeline-view.js toggles busy on
+   a box with tickets on it). Inside the 36 px head, so the box keeps every size and place. */
+.pl-node.n-agent.busy .pl-node-head::after { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
 
 /* One chip per line (20 px + a 4 px gap: pipeline-layout.js CHIP_H), the title cut to fit. */
 .pl-chips { display: flex; flex-direction: column; gap: 4px; padding: 0 6px 6px; min-width: 0; }
