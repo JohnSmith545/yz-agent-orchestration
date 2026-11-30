@@ -51,3 +51,36 @@ test('the graph signature changes with the graph, not with a fresh copy of the s
   assert.equal(V.signature(a), V.signature(b))
   assert.notEqual(V.signature(a), V.signature(c))
 })
+
+// ═══ the role icon tile (the approved redesign): first in every box head, the box's role picks the icon ═══
+
+const TILE = /^<button type="button" class="pl-node-head"[^>]*><span class="pl-node-tile" aria-hidden="true"><svg viewBox="0 0 24 24">(.*?)<\/svg><\/span><span class="pl-name">/
+
+test('every box head starts with its role icon in a tile, hidden from screen readers (the name says it)', () => {
+  const qa = V.nodeInner(node, {}).match(TILE)
+  assert.ok(qa, 'the tile is the head first child, before the name')
+  assert.match(qa[1], /m8\.4 12\.3 2\.5 2\.5 4\.8-5\.2/, 'QA has the tick in a circle')
+  const req = V.nodeInner({ id: 'request', kind: 'start', label: 'Request', role: 'request' }, {}).match(TILE)
+  assert.notEqual(req[1], qa[1], 'each role its own icon')
+})
+
+test('a role with no icon of its own, and a role that names an Object property, get the plain step dot', () => {
+  const dot = '<circle cx="12" cy="12" r="3"/>'
+  assert.equal(V.nodeInner({ id: 'x', kind: 'agent', label: 'X', role: 'reviewer' }, {}).match(TILE)[1], dot)
+  assert.equal(V.nodeInner({ id: 'y', kind: 'agent', label: 'Y' }, {}).match(TILE)[1], dot)
+  // a saved orchestration (the bank page) is drawn with this view: its roles must never reach Object.prototype
+  assert.equal(V.nodeInner({ id: 'z', kind: 'agent', label: 'Z', role: 'constructor' }, {}).match(TILE)[1], dot)
+})
+
+test('the Human task and Output boxes draw their own inside, and still get their tile', () => {
+  const c = vm.createContext({ window: {} })
+  for (const f of ['pipeline-tickets.js', 'pipeline-details.js', 'pipeline-human.js', 'pipeline-output.js', 'pipeline-view.js']) vm.runInContext(fs.readFileSync(path.join(HERE, '..', 'public', f), 'utf8'), c)
+  const W = c.window.PipelineView
+  const human = W.nodeInner({ id: 'human', kind: 'step', label: 'Human task', role: 'human' }, { counts: { ask: 2 } })
+  assert.match(human, TILE)
+  assert.match(human, /class="pl-human-count/, 'drawn by pipeline-human.js')
+  const out = W.nodeInner({ id: 'outcome', kind: 'end', label: 'Output', role: 'outcome' }, { outputs: { counts: { waiting: 1 } } })
+  assert.match(out, TILE)
+  assert.match(out, /class="pl-out-count/, 'drawn by pipeline-output.js')
+  assert.equal((out.match(/pl-node-tile/g) || []).length, 1, 'one tile, in the head only')
+})

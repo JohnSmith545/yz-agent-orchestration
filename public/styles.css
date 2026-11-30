@@ -571,3 +571,11 @@ svg.axis .tick { stroke: var(--line-strong); }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   .theme-fade, .theme-fade *, .theme-fade *::before, .theme-fade *::after { transition: none !important; }
 }
+
+/* The cursor spotlight (glow.js): a soft light under the pointer and a brighter ring at the card edge. */
+[data-glow] { position: relative; isolation: isolate; }
+[data-glow].glowing::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(360px circle at var(--gx) var(--gy), var(--spot), transparent 65%);
+}
+[data-glow].glowing { border-color: color-mix(in srgb, var(--glow) 55%, var(--line)); }

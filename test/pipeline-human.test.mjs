@@ -61,7 +61,12 @@ test('rows: a line per kind waiting (one when none), plus at most three chips', 
 })
 
 test('pipeline-view draws the Human task box with this file, and every other box as before', () => {
-  assert.equal(V.nodeInner(HUMAN, { list: [tk(1)], counts: { ask: 2 } }), H.inner(HUMAN, { list: [tk(1)], counts: { ask: 2 } }))
+  // the view adds the role icon tile as the head first child (the approved redesign, pipeline-view.js ROLE_ICON);
+  // everything else is this file own inside, unchanged
+  const own = H.inner(HUMAN, { list: [tk(1)], counts: { ask: 2 } })
+  const drawn = V.nodeInner(HUMAN, { list: [tk(1)], counts: { ask: 2 } })
+  assert.equal(drawn.replace(/<span class="pl-node-tile" aria-hidden="true">.*?<\/span>/, ''), own)
+  assert.ok(drawn.startsWith(own.slice(0, own.indexOf('>') + 1) + '<span class="pl-node-tile"'), 'the tile opens the head')
   assert.match(V.nodeInner({ id: 'qa', kind: 'agent', label: 'QA', role: 'qa' }, {}), /QA, no tickets\. Show details\./)
 })
 

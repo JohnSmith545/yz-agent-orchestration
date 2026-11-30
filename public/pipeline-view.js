@@ -14,9 +14,9 @@
 //                                         and where it is in the accent colour, `next` (the steps still ahead)
 //                                         as a dashed accent outline, the rest dimmed
 //     setNode(id | null)                  the box whose details show below
-//   PipelineView.nodeInner(node, opts)    PURE: the inside of one box (its name, a red mark for pushes
-//                                         outside QA, +N, the chips, and the green pill of the subagents running
-//                                         under it, agent-window-view.js pillHtml), for the tests
+//   PipelineView.nodeInner(node, opts)    PURE: the inside of one box (its role icon tile, its name, a red mark
+//                                         for pushes outside QA, +N, the chips, and the green pill of the
+//                                         subagents running under it, agent-window-view.js pillHtml), for the tests
 //
 // A click on a chip is onChip(ticketId) (the page opens its explanation on Flows); a click anywhere else on
 // a box is onNode(nodeId). Each box's name is a button, so Tab and Enter reach every node. The Human task box (role
@@ -28,8 +28,33 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
   const cls = s => String(s ?? '').replace(/[^A-Za-z0-9_-]/g, '')
 
-  /** Pure: one box's inside. `list` is the tickets standing on it, `pushes` its pushes outside QA today. */
-  function nodeInner(node, { list = [], labels = {}, pushes = 0, running = 0, counts, outputs } = {}) {
+  // One small icon per box role, in a tile at the start of its head (the approved redesign). Paths are the rail's own.
+  const ROLE_ICON = {
+    request: '<path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/>',
+    coordinator: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/>',
+    planner: '<path d="M5 5a2 2 0 0 1 2-2h12v14H7a2 2 0 0 0-2 2Z"/><path d="M9 7.5h6M9 11h4"/>',
+    producer: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V11"/><path d="M8.5 13.5h7"/>',
+    qa: '<circle cx="12" cy="12" r="8.5"/><path d="m8.4 12.3 2.5 2.5 4.8-5.2"/>',
+    security: '<path d="M12 3 4.5 6v5.5c0 4.5 3.2 8.3 7.5 9.5 4.3-1.2 7.5-5 7.5-9.5V6Z"/>',
+    human: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/>',
+    senior: '<path d="m12 3 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9Z"/>',
+    chat: '<path d="M12 3.5a8.5 8.5 0 0 0-7.4 12.7L3.5 20.5l4.3-1.1A8.5 8.5 0 1 0 12 3.5Z"/>',
+    push: '<path d="M12 20V5"/><path d="m6 11 6-6 6 6"/>',
+    outcome: '<path d="M3.5 4.5h17v4h-17Z"/><path d="M5 8.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V8.5"/>',
+    step: '<circle cx="12" cy="12" r="3"/>',
+  }
+  /** The role's tile; a role not in the table gets `step`. Own keys only: the bank page draws saved orchestrations
+      with this view, and a role like `constructor` must never pull Object.prototype into the markup. */
+  const tile = role => `<span class="pl-node-tile" aria-hidden="true"><svg viewBox="0 0 24 24">${Object.hasOwn(ROLE_ICON, role) ? ROLE_ICON[role] : ROLE_ICON.step}</svg></span>`
+  // a head's opening tag: esc keeps every > out of its aria-label, so the tag ends at its first >
+  const HEAD = /^<button type="button" class="pl-node-head"[^>]*>/
+
+  /** Pure: one box's inside, with its role tile put first in the head. The tile goes in HERE, after the inside is
+      drawn, so the Human task and Output boxes (pipeline-human.js, pipeline-output.js draw their own) get it too. */
+  const nodeInner = (node, opts) => inside(node, opts).replace(HEAD, h => h + tile(node.role))
+
+  /** One box's inside, before its tile. `list` is the tickets standing on it, `pushes` its pushes outside QA today. */
+  function inside(node, { list = [], labels = {}, pushes = 0, running = 0, counts, outputs } = {}) {
     if (node.role === 'human' && window.PipelineHuman) return window.PipelineHuman.inner(node, { list, labels, counts })
     if (node.role === 'outcome' && window.PipelineOutput && outputs !== undefined) return window.PipelineOutput.inner(node, { list, labels, outputs })
     const T = window.PipelineTickets

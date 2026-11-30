@@ -63,7 +63,7 @@ body.drawer-open { padding-right: var(--drawer-w); }
 .rail-item:hover { color: var(--ink); background: none; }
 .rail-item:hover .rail-icon { background: var(--surface-2); }
 .rail-item[aria-current="page"] { color: var(--ink); }
-.rail-item[aria-current="page"] .rail-icon { background: var(--surface-3); }
+.rail-item[aria-current="page"] .rail-icon { background: var(--accent-soft); } /* the redesign: an accent tint, sizes unchanged */
 .rail-item[aria-current="page"]::before {
   content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 2px; border-radius: 0 2px 2px 0; background: var(--accent);
 }

@@ -20,7 +20,9 @@
 .pl-canvas { position: relative; transform-origin: 0 0; }
 .pl-svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
 
-.pl-line { fill: none; stroke: var(--pl-edge); stroke-width: 1.5; transition: stroke .15s ease, opacity .15s ease; }
+/* the redesign's lines are its quieter lineDim (--line-dim); the arrow heads keep --pl-edge so each arrow still
+   reads, and the selected path (below) lifts both to the accent */
+.pl-line { fill: none; stroke: var(--line-dim); stroke-width: 1.5; transition: stroke .15s ease, opacity .15s ease; }
 .pl-head { fill: var(--pl-edge); stroke: none; transition: fill .15s ease; }
 .pl-edge { transition: opacity .15s ease; }
 .k-skip .pl-line { stroke-dasharray: 5 4; }
@@ -30,15 +32,32 @@
   transition: fill .15s ease, opacity .15s ease;
 }
 
+/* The approved redesign's box: the 12 px radius and a role icon tile at the start of the head. Only the look
+   changes: every size and place is still pipeline-layout.js's (HEAD_H 36, CHIP_H 24), and the 22 px tile sits
+   inside the 36 px head. The selected box is in the accent with a soft accent ring. */
 .pl-node {
   position: absolute; display: flex; flex-direction: column;
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
-  overflow: hidden; cursor: pointer;
-  transition: border-color .15s ease, opacity .15s ease;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  overflow: hidden; cursor: pointer; container-type: inline-size;
+  transition: border-color .15s ease, opacity .15s ease, box-shadow .15s ease;
 }
 .pl-node.n-start, .pl-node.n-step, .pl-node.n-end { background: var(--surface-2); }
-.pl-node:hover { border-color: var(--line-strong); }
-.pl-node.sel { border-color: var(--ink-2); }
+.pl-node:hover { border-color: var(--line-hi); }
+.pl-node.sel { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+/* the icon tile (pipeline-view.js ROLE_ICON): cardHi on a card box; on a step box, already cardHi, it takes the
+   card colour instead, as its chips do, so it never melts into the box */
+.pl-node-tile {
+  flex: none; width: 22px; height: 22px; display: grid; place-items: center;
+  border-radius: 7px; border: 1px solid var(--line-hi); background: var(--surface-2); color: var(--ink);
+}
+.pl-node.n-start .pl-node-tile, .pl-node.n-step .pl-node-tile, .pl-node.n-end .pl-node-tile { background: var(--surface); }
+.pl-node-tile svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* The names come first: the tile and its gap cost 29 px of the head, and a box narrower than 124 px inside (the 75 px
+   of Human task, the longest fixed name, plus the tile, gap and 20 px of padding) would cut a name to an ellipsis.
+   There each box (its own size container, above) drops the tile: a diagram about 1180 to 1340 px wide gives boxes
+   about 106 px wide and no tiles, one about 1600 px wide or more shows them all, and a phone shows them on every box
+   but the producers that share a row. */
+@container (width < 124px) { .pl-node-tile { display: none; } }
 
 .pl-node-head {
   flex: none; display: flex; align-items: center; gap: 7px; width: 100%; height: 36px; padding: 0 10px;
@@ -55,7 +74,7 @@
 .pl-chips { display: flex; flex-direction: column; gap: 4px; padding: 0 6px 6px; min-width: 0; }
 .pl-chip {
   display: block; width: 100%; height: 20px; padding: 0 7px;
-  border: 1px solid var(--line); border-radius: 4px; background: var(--surface-2); color: var(--ink-2);
+  border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: var(--ink-2);
   font-size: 12px; line-height: 18px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .pl-node.n-start .pl-chip, .pl-node.n-step .pl-chip, .pl-node.n-end .pl-chip { background: var(--surface); }
@@ -77,6 +96,7 @@
 .pl-canvas.has-path .pl-edge:not(.on) { opacity: .35; }
 .pl-canvas.has-path .pl-elabel:not(.on) { opacity: .45; }
 .pl-node.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.pl-node.on.sel { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px var(--accent-soft); } /* on the path AND selected: both */
 .pl-edge.on .pl-line { stroke: var(--accent); stroke-width: 2.25; }
 .pl-edge.on .pl-head { fill: var(--accent); }
 .pl-elabel.on { fill: var(--accent-text); }
@@ -104,7 +124,7 @@
 .pl-rows { list-style: none; margin: 0; padding: 0; }
 .pl-row {
   display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 100%; padding: 8px 10px;
-  border: 0; border-radius: var(--radius); background: none; text-align: left; font-size: 13px; line-height: 1.4;
+  border: 0; border-radius: 10px; background: none; text-align: left; font-size: 13px; line-height: 1.4;
 }
 .pl-row:hover { background: var(--surface-2); }
 .pl-row[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
