@@ -185,3 +185,93 @@ test('the phone server never serves it, and the server wires it in', () => {
   assert.match(server, /detectRoute\.handle\(/)
   assert.match(server, /detectRoute\.start\(\)/)
 })
+
+test('an offline card that is not a project is listed only within 7 days of when it was last seen; a project always', async (t) => {
+  const DAY = 86_400_000
+  const NOW = 100 * DAY
+  const file = tempFile(t)
+  const entry = (lastSeen, projectId = null) => ({ name: 'x', folder: 'c:/w/x', projectId, ide: null, firstSeen: 'x', lastSeen, online: false, account: null })
+  writeState(file, { v: 1, seq: 0, log: [], seen: { recent: entry(NOW - 6 * DAY), old: entry(NOW - 8 * DAY), project: entry(NOW - 20 * DAY, 'flinki-v2') } })
+  const route = makeDetectRoute({ scan: async () => [], file, now: () => NOW, port: 4317 })
+  const j = JSON.parse((await call(route, '/api/detected')).body)
+  assert.deepEqual(j.orchestrations.map(o => o.key).sort(), ['project', 'recent'])
+})
+
+test('the account the page gets is only its email, name and org: never its id, live, missed or offline', async (t) => {
+  const ID = 'acct-uuid-must-not-reach-the-page'
+  const acc = { account: { id: ID, email: 'me@x.com', name: 'Me', org: 'Org' } }
+  // tick 1: both live; tick 2 (20 s on): odyssey missed, inside the grace; tick 3: odyssey offline
+  const { route } = setup(t, [[O('flinki', acc), O('odyssey', acc)], [O('flinki', acc)], [O('flinki', acc)]])
+  await route.tick()
+  await route.tick()
+  let j = JSON.parse((await call(route, '/api/detected')).body)
+  assert.deepEqual(j.orchestrations.map(o => o.key), ['flinki', 'odyssey'])
+  for (const o of j.orchestrations) assert.deepEqual(o.account, { email: 'me@x.com', name: 'Me', org: 'Org' }, o.key)
+  await route.tick()
+  const r = await call(route, '/api/detected')
+  assert.ok(!r.body.includes(ID))
+  j = JSON.parse(r.body)
+  const od = j.orchestrations.find(o => o.key === 'odyssey')
+  assert.equal(od.online, false)
+  assert.deepEqual(od.account, { email: 'me@x.com', name: 'Me', org: null })
+  assert.equal(JSON.parse((await call(route, '/api/detected')).body).orchestrations[0].account.id, undefined)
+})
+
+test('the account cache never keeps a result with no account (a file caught mid-write), so the next round reads again', async () => {
+  let reads = 0
+  const cache = makeAccountCache({
+    stat: async () => ({ mtimeMs: 7 }),
+    read: async () => (++reads === 1 ? { account: null, usage: null } : { account: { id: 'u1', email: 'me@x.com' }, usage: null }),
+  })
+  const dir = path.join(os.tmpdir(), 'no-such-claude-dir')
+  assert.equal((await cache(dir)).account, null)
+  assert.equal((await cache(dir)).account.id, 'u1', 'the same modified time is read again after a null')
+  assert.equal((await cache(dir)).account.id, 'u1')
+  assert.equal(reads, 2, 'a real account is kept')
+})
+
+test('a tick that starts while another is still scanning returns at once', async (t) => {
+  const file = tempFile(t)
+  let scans = 0
+  const waiting = [] // every scan still waiting, released together, so a failing run never hangs the suite
+  const releaseAll = () => waiting.splice(0).forEach(r => r([O('flinki')]))
+  const route = makeDetectRoute({ scan: () => { scans++; return new Promise(r => waiting.push(r)) }, file, now: () => 1_000_000, port: 4317 })
+  t.after(releaseAll)
+  const first = route.tick()
+  const second = route.tick()
+  assert.equal(scans, 1, 'the second tick did not scan')
+  releaseAll()
+  await Promise.all([first, second])
+  const third = route.tick()
+  assert.equal(scans, 2, 'once the first is done, the next tick scans')
+  releaseAll()
+  await third
+  // a scan that throws still lets the next tick run
+  const failing = makeDetectRoute({ scan: async () => { scans++; throw new Error('disk') }, file, now: () => 1, port: 4317 })
+  await failing.tick()
+  await failing.tick()
+  assert.equal(scans, 4)
+})
+
+test('detected.json is written when a step raised events, otherwise at most once a minute', async (t) => {
+  const file = tempFile(t)
+  let now = 1_000_000
+  let list = [O('flinki')]
+  const route = makeDetectRoute({ scan: async () => list, file, now: () => now, port: 4317 })
+  const wrote = () => { const there = fs.existsSync(file); fs.rmSync(file, { force: true }); return there }
+  await route.tick()
+  assert.equal(wrote(), true, 'the first round is saved')
+  now += 10_000
+  await route.tick()
+  assert.equal(wrote(), false, 'nothing happened 10 s later: no write')
+  now += 10_000
+  list = [O('flinki'), O('odyssey')]
+  await route.tick()
+  assert.equal(wrote(), true, 'a new orchestration is written at once')
+  now += 10_000
+  await route.tick()
+  assert.equal(wrote(), false)
+  now += 50_000
+  await route.tick()
+  assert.equal(wrote(), true, 'a minute after the last write, written again')
+})

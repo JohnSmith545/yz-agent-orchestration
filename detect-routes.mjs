@@ -4,7 +4,9 @@
 //   GET /api/detected[?since=<seq>]  -> { seq, orchestrations, events }
 //     orchestrations  live ones (with agents, account and usage); then any folder this scan missed that the store
 //                     still holds online (the 30 s grace), as last scanned, so one missed scan never drops a row;
-//                     then remembered offline ones (no usage)
+//                     then remembered offline ones (no usage): a project always, any other folder only when it
+//                     was seen in the last 7 days (detect-store.mjs forgets it after 30)
+//     account         only { email, name, org }: the account id stays on the server
 //     events          new, online and offline events after `since`; none without `since`, and none for a `since`
 //                     past the current seq (detected.json was reset or broken): the page re-syncs on the seq it gets
 //
@@ -14,7 +16,12 @@
 //
 // THE ACCOUNT CACHE: ~/.claude.json can be many MB, so a scan does not re-read it every 10 seconds. Each Claude
 // folder's accountFor result is kept against its account file's modified time and read again only when that time
-// changes. When the stat fails (no file, no access) it reads every round and keeps nothing.
+// changes. When the stat fails (no file, no access) it reads every round and keeps nothing. A result with no account
+// is never kept either: a file caught mid-write parses as nothing, and keeping that against its modified time would
+// say No Claude account found until the file changed again.
+//
+// THE TICK: one at a time (a tick that starts while another still scans returns at once), and detected.json is
+// written only when a step raised events, else at most once a minute, not on every 10 s round.
 //
 //   makeDetectRoute({ scan, file, now?, port, everyMs? }) -> { handle(req, res, url), tick(), start(), stop() }
 //   makeAccountCache({ read?, stat? }) -> async accountOf(claudeDir), the same answer as accountFor(claudeDir)
@@ -36,42 +43,64 @@ export function makeAccountCache({ read = accountFor, stat = file => fsPromises.
     const hit = kept.get(dir)
     if (hit && hit.mtimeMs === mtimeMs) return hit.value
     const value = await read(dir)
-    kept.set(dir, { mtimeMs, value })
+    if (value?.account) kept.set(dir, { mtimeMs, value })
+    else kept.delete(dir)
     return value
   }
 }
+
+const WRITE_EVERY_MS = 60_000
+const LIST_OFFLINE_MS = 7 * 86_400_000
+/** The account as the page gets it: who, never the id. */
+const who = a => (a ? { email: a.email ?? null, name: a.name ?? null, org: a.org ?? null } : null)
 
 export function makeDetectRoute({ scan, file, now = () => Date.now(), port, everyMs = 10_000 }) {
   let state = readState(file)
   let live = []
   const lastLive = new Map() // key -> the orchestration as last scanned, kept while the store holds it online
   let timer = null
+  let running = false
+  let lastWrite = -Infinity
+  let dirty = false // events not yet on disk (a failed write tries again on the next tick)
 
   async function tick() {
-    let list
+    if (running) return
+    running = true
     try {
-      list = await scan()
-    } catch {
-      return // a failed read is not "everything closed": keep the last list
+      let list
+      try {
+        list = await scan()
+      } catch {
+        return // a failed read is not "everything closed": keep the last list
+      }
+      live = list
+      for (const o of live) lastLive.set(o.key, o)
+      const at = now()
+      const r = step(state, live, at)
+      state = r.state
+      if (r.events.length) dirty = true
+      for (const key of lastLive.keys()) if (!state.seen[key]?.online) lastLive.delete(key) // offline: listed from the store
+      if (!dirty && at - lastWrite < WRITE_EVERY_MS) return
+      try {
+        writeState(file, state)
+        dirty = false
+        lastWrite = at
+      } catch { /* kept in memory; written on the next tick */ }
+    } finally {
+      running = false
     }
-    live = list
-    for (const o of live) lastLive.set(o.key, o)
-    state = step(state, live, now()).state
-    for (const key of lastLive.keys()) if (!state.seen[key]?.online) lastLive.delete(key) // offline: listed from the store
-    try {
-      writeState(file, state)
-    } catch { /* kept in memory; written on the next tick */ }
   }
 
   function body(since) {
     const seq = state?.seq || 0
+    const at = now()
     const liveKeys = new Set(live.map(o => o.key))
     const missed = [...lastLive.values()].filter(o => !liveKeys.has(o.key) && state?.seen?.[o.key]?.online)
     const offline = Object.entries(state?.seen || {})
-      .filter(([key, s]) => !liveKeys.has(key) && !s.online)
-      .map(([key, s]) => ({ key, name: s.name, folder: s.folder, projectId: s.projectId, ide: s.ide, online: false, lastSeen: new Date(s.lastSeen).toISOString(), account: s.account, agents: [], busy: 0 }))
+      .filter(([key, s]) => !liveKeys.has(key) && !s.online && (s.projectId || at - s.lastSeen <= LIST_OFFLINE_MS))
+      .map(([key, s]) => ({ key, name: s.name, folder: s.folder, projectId: s.projectId, ide: s.ide, online: false, lastSeen: new Date(s.lastSeen).toISOString(), account: who(s.account), agents: [], busy: 0 }))
     const events = Number.isInteger(since) && since <= seq ? (state?.log || []).filter(e => e.seq > since) : []
-    return { seq, orchestrations: [...[...live, ...missed].map(o => ({ ...o, online: true })), ...offline], events }
+    return { seq, orchestrations: [...[...live, ...missed].map(o => ({ ...o, online: true, account: who(o.account) })), ...offline], events }
   }
 
   async function handle(req, res, url) {
