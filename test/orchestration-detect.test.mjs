@@ -3,6 +3,8 @@
 // dashboard's projects, with the IDE and the Claude account that runs them.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import os from 'node:os'
+import path from 'node:path'
 import { group, folderKey } from '../orchestration-detect.mjs'
 
 const plain = v => JSON.parse(JSON.stringify(v))
@@ -125,4 +127,20 @@ test('a folder with sessions from two Claude folders shows the busier account', 
 
 test('no sessions, no orchestrations', () => {
   assert.deepEqual(plain(group({ sessions: [], locks: [], projects: PROJECTS, currentId: 'flinki-v2', accounts: ACC })), [])
+})
+
+test('a session in the temp folder (the dashboard own claude -p runs) is never an orchestration', () => {
+  const sessions = [
+    S(1, 'C:\\Users\\me\\AppData\\Local\\Temp\\script-gen-a1b2', 'Script'),
+    S(2, 'c:/users/me/appdata/local/temp', 'Temp itself'),
+    S(3, 'C:\\Users\\me\\AppData\\Local\\Temperature', 'Not temp'),
+    S(4, 'c:/work/odyssey', 'Master'),
+  ]
+  const out = plain(group({ sessions, locks: [], projects: [], currentId: 'x', accounts: ACC, tempDir: 'C:\\Users\\me\\AppData\\Local\\Temp\\' }))
+  assert.deepEqual(out.map(o => o.key).sort(), ['c:/users/me/appdata/local/temperature', 'c:/work/odyssey'])
+})
+
+test('by default the temp folder is the one of this machine', () => {
+  const out = plain(group({ sessions: [S(1, path.join(os.tmpdir(), 'script-gen-x'), 'Script')], locks: [], projects: [], currentId: 'x', accounts: ACC }))
+  assert.deepEqual(out, [])
 })

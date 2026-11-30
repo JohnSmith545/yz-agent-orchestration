@@ -6,6 +6,9 @@
 // come FIRST: an IDE window on a parent folder (C:/Users/me) must never swallow Flinki below it, and a worktree
 // inside Flinki that has its own IDE window is still Flinki, not a new project to add. A session with no cwd is
 // skipped, and an empty IDE folder holds nothing.
+// THE TEMP FOLDER (os.tmpdir(), or tempDir in the tests) never makes an orchestration: the dashboard runs its own
+// headless claude -p in a fresh folder there (script.mjs, script-gen-*), and those are not other projects. Both
+// sides go through folderKey, so case and slashes do not matter.
 // THE PROJECT is the one whose repo is that folder. Only a project with NO repo set falls back to sessionCwdMatch
 // (the folder ends with it): a project with a repo never does, so a copy at D:/backup/flinki-v2 is not Flinki.
 // THE NAME is the project's name, else the last part of the folder as written on disk, capitalised (prettyName in
@@ -14,14 +17,16 @@
 // THE IDE is the window open on that very folder, else the first window whose folder holds one of its sessions.
 // THE ACCOUNT is the one of the Claude folder most of its busy sessions run under (ties: most sessions).
 //
-//   PURE: folderKey(p), group({ sessions, locks, projects, currentId, accounts }) -> Orchestration[]
+//   PURE: folderKey(p), group({ sessions, locks, projects, currentId, accounts, tempDir? }) -> Orchestration[]
+import os from 'node:os'
 import { prettyName } from './project-store.mjs'
 
 export const folderKey = p => String(p ?? '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
 const holds = (folder, cwd) => cwd === folder || cwd.startsWith(`${folder}/`)
 const longest = (cwd, folders) => folders.filter(f => holds(f, cwd)).sort((a, b) => b.length - a.length)[0] || null
 
-export function group({ sessions, locks, projects, currentId, accounts }) {
+export function group({ sessions, locks, projects, currentId, accounts, tempDir = os.tmpdir() }) {
+  const temp = folderKey(tempDir) // empty (a root folder) skips nothing: an empty key would hold every path
   const lockFolders = new Map() // folder key -> IDE name
   const lockRaw = new Map() // folder key -> the folder as the IDE spells it (Add as project uses it as the repo)
   for (const l of locks) for (const f of l.folders) {
@@ -35,7 +40,7 @@ export function group({ sessions, locks, projects, currentId, accounts }) {
   const byFolder = new Map()
   for (const s of sessions) {
     const cwd = folderKey(s.cwd)
-    if (!cwd) continue
+    if (!cwd || (temp && holds(temp, cwd))) continue
     const key = longest(cwd, [...repoOf.keys()]) || longest(cwd, [...lockFolders.keys()]) || cwd
     if (!byFolder.has(key)) byFolder.set(key, [])
     byFolder.get(key).push(s)
