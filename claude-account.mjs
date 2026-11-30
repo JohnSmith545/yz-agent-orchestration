@@ -1,7 +1,9 @@
 // Which Claude account runs an orchestration, and how much of its session (5 hour) and weekly limit it has used
 // (the user, 2026-11-28: "what claude account is running that orchestration ... upon hovering on that project name
-// it should also show their usage session and weekly"). Claude Code keeps both in its account file and refreshes
-// the usage itself, so the dashboard only reads:
+// it should also show their usage session and weekly"). Claude Code keeps both in its account file, so the dashboard
+// only reads. ⚠️ Claude Code refreshes the cached usage only now and then, not on every turn, so the figures can be
+// hours old: fetchedAt says when, and the card says they may be out of date past 5 hours (running /usage in Claude
+// Code refreshes them). The files it reads:
 //
 //   ~/.claude.json            for the default folder (~/.claude)
 //   <dir>/.claude.json        for any other folder (CLAUDE_CONFIG_DIR, config.claudeDirs)

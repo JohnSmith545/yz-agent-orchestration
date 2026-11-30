@@ -16,6 +16,13 @@
 // The read time is Shell.ago (shell.js), the one short form for a past time (copy.test.mjs). A reset is in the
 // future, which Shell.ago does not do, so `span` says it in words (resets in 2 h 30 min). A figure read before its
 // reset time came round is stale: the card says it has reset since, never resets in 0 min.
+// ⚠️ THE FIGURES CAN BE HOURS OLD: they are Claude Code's own cache, which it refreshes only now and then. Read more
+// than 5 hours ago, the card says they may be out of date and that /usage in Claude Code refreshes them.
+// An offline orchestration has no figures on purpose (the server drops them): the card says they show while its IDE
+// is open, never that none was read.
+//
+// ═══ MODALS ═══ While a dialog with aria-modal="true" is open (on screen) and does not hold the name, such as the
+// Switching to screen, no card is shown, and an open one goes when focus moves into the dialog or on the next poll.
 //
 // ⚠️ THE NAME CAN BE REPLACED UNDER AN OPEN CARD: orch-cards.js rewrites its row when any card changes (an offline
 // card's time does, about once a minute), so the element the card hangs under leaves the page. On every `detected`
@@ -31,6 +38,7 @@
 //
 //   PURE: ProjectUsage.cardHtml(orch, now) -> string, ProjectUsage.find(list, { key, project }) -> orch | null
 (() => {
+  const STALE_MS = 5 * 3600_000
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
   const span = ms => {
     const m = Math.max(0, Math.round(ms / 60_000))
@@ -56,9 +64,14 @@
       : '<div class="pu-who"><b>No Claude account found</b></div>'
     const u = o.usage
     const read = u && window.Shell?.ago(u.fetchedAt, now)
+    const stale = u && now - Date.parse(u.fetchedAt) > STALE_MS // NaN (no read time) is never stale
+      ? '<div class="pu-read">These figures are over 5 hours old, so they may be out of date. Run /usage in Claude Code to refresh.</div>'
+      : ''
     const body = u
-      ? `${row('Session', u.session, now)}${row('Weekly', u.week, now)}${read ? `<div class="pu-read">read ${esc(read)}</div>` : ''}`
-      : '<div class="pu-read">No usage read yet for this account. Claude Code reads it while a session runs.</div>'
+      ? `${row('Session', u.session, now)}${row('Weekly', u.week, now)}${read ? `<div class="pu-read">read ${esc(read)}</div>` : ''}${stale}`
+      : o.online === false
+        ? '<div class="pu-read">Usage shows while its IDE is open.</div>'
+        : '<div class="pu-read">No usage read yet for this account. Claude Code reads it while a session runs.</div>'
     return `<div class="pu-card" role="tooltip" id="puCard"><div class="pu-title">${esc(o.name)}${o.online === false ? ' · offline' : ''}</div>${who}${body}</div>`
   }
 
@@ -88,15 +101,23 @@
     shown = null
   }
   /**
+   * An open modal that does not hold `anchor` (see MODALS). Only one on screen counts: several dialogs stay on the
+   * page while closed (hidden, so their box is empty), and those must not block the card for good.
+   */
+  const underModal = anchor => [...document.querySelectorAll('[aria-modal="true"]')].some(m => {
+    const b = m.getBoundingClientRect()
+    return (b.width || b.height) && !m.contains(anchor)
+  })
+  /**
    * The card for `anchor` from `list`, under it (above it when there is no room below), described to `owner`;
-   * nothing found or `anchor` off screen: no card.
+   * nothing found, `anchor` off screen or under an open modal: no card.
    */
   function show(anchor, owner, via, list = window.DetectWatch?.last().orchestrations) {
     const attr = anchor.dataset.usageKey !== undefined ? 'usageKey' : 'usageProject'
     const o = find(list, { key: anchor.dataset.usageKey, project: anchor.dataset.usageProject })
     const r = anchor.getBoundingClientRect()
     hide()
-    if (!o || (!r.width && !r.height)) return
+    if (!o || (!r.width && !r.height) || underModal(anchor)) return
     const holder = document.createElement('div')
     holder.innerHTML = cardHtml(o)
     const card = holder.firstElementChild
@@ -134,6 +155,7 @@
   // focuses the button too, and a card it opened would stay after the pointer left, under the rail name once the
   // menu closes, or over the Switching to screen until the page reloads
   document.addEventListener('focusin', e => {
+    if (shown && underModal(shown.anchor)) hide() // a dialog opened and took focus, by key or by script (see MODALS)
     if (!e.target.matches?.(':focus-visible')) return
     const at = focusedName(e.target)
     if (at) show(at, e.target, 'focus')

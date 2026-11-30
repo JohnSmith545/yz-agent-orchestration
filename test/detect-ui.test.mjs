@@ -105,7 +105,7 @@ test('the Add as project button is plain data, so the alerts history copy keeps 
  */
 const settle = () => new Promise(r => setTimeout(r, 0))
 const minutesAgo = min => new Date(Date.now() - min * 60_000).toISOString()
-async function watchPage({ answers, stored = null, blocked = false, hold = false, hang = false }) {
+async function watchPage({ answers, stored = null, blocked = false, readOnly = false, hold = false, hang = false }) {
   const listeners = {}
   const document = {
     addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
@@ -123,7 +123,7 @@ async function watchPage({ answers, stored = null, blocked = false, hold = false
   }
   const storage = {
     getItem: k => { if (blocked) throw new Error('blocked'); return k in seen.saved ? seen.saved[k] : stored },
-    setItem: (k, v) => { if (blocked) throw new Error('blocked'); seen.saved[k] = v },
+    setItem: (k, v) => { if (blocked || readOnly) throw new Error(readOnly ? 'QuotaExceededError' : 'blocked'); seen.saved[k] = v },
   }
   let interval = null
   let waiting = null
@@ -230,6 +230,20 @@ test('with storage blocked, the page keeps the seq itself, so the second poll st
   assert.deepEqual(page.seen.toasts.map(t => t.html), ['<b>New agent orchestration detected</b><br>Odyssey is running Claude agents.'])
 })
 
+test('storage that reads but refuses the write (full): the page seq wins, so the same events never toast twice', async () => {
+  const odyssey = { key: 'c:/w/odyssey', name: 'Odyssey', projectId: null, online: true }
+  const event = { seq: 5, kind: 'new', key: odyssey.key, name: 'Odyssey', at: minutesAgo(1) }
+  const page = await watchPage({
+    stored: '4',
+    readOnly: true,
+    answers: [{ seq: 5, orchestrations: [odyssey], events: [event] }, { seq: 5, orchestrations: [odyssey], events: [] }],
+  })
+  assert.equal(page.seen.toasts.length, 1)
+  await page.tick()
+  assert.deepEqual(page.seen.urls, ['/api/detected?since=4', '/api/detected?since=5'], 'never the stale stored 4 again')
+  assert.equal(page.seen.toasts.length, 1)
+})
+
 test('a tick while a poll is still waiting on the server fetches nothing', async () => {
   const page = await watchPage({ hold: true, answers: [{ seq: 1, orchestrations: [], events: [] }] })
   assert.equal(page.seen.urls.length, 1, 'the first poll is waiting')
@@ -266,14 +280,57 @@ test('detect-watch.js loads right after notify.js and is in npm run check', () =
 test('Add as project posts the folder, its name and the orchestration to clone; the default clones this dashboard', () => {
   const A = load('detect-add.js').DetectAdd
   const orch = { key: 'c:/w/odyssey', name: 'Odyssey', folder: 'c:/w/odyssey' }
-  assert.deepEqual(plain(A.body(orch, { name: ' Odyssey ', start: 'same' })), { name: 'Odyssey', repo: 'c:/w/odyssey', sessionCwdMatch: 'odyssey', start: 'same' })
+  assert.deepEqual(plain(A.body(orch, { name: ' Odyssey ', repo: 'c:/w/odyssey', start: 'same' })), { name: 'Odyssey', repo: 'c:/w/odyssey', start: 'same' })
   assert.deepEqual(plain(A.body(orch, { name: 'Ody', start: 'o1234abcd' })).start, 'o1234abcd')
 })
 
-test('the body takes the last part of a Windows folder as written, and falls back to the orchestration name and same', () => {
+test('the body sends the detected folder as written when the field is untouched or empty, and falls back to the orchestration name and same', () => {
   const A = load('detect-add.js').DetectAdd
   const orch = { key: 'c:/work/odysseyapp', name: 'OdysseyApp', folder: 'C:\\Work\\OdysseyApp\\' }
-  assert.deepEqual(plain(A.body(orch, {})), { name: 'OdysseyApp', repo: 'C:\\Work\\OdysseyApp\\', sessionCwdMatch: 'OdysseyApp', start: 'same' })
+  assert.deepEqual(plain(A.body(orch, {})), { name: 'OdysseyApp', repo: 'C:\\Work\\OdysseyApp\\', start: 'same' })
+  assert.equal(A.body(orch, { repo: '  ' }).repo, 'C:\\Work\\OdysseyApp\\')
+})
+
+test('an edited folder is what Add as project sends, and no sessionCwdMatch is sent: the server takes the folder name', () => {
+  const A = load('detect-add.js').DetectAdd
+  const orch = { key: 'c:/work/repo/app', name: 'App', folder: 'C:\\Work\\repo\\app' }
+  const b = plain(A.body(orch, { name: 'Repo', repo: ' C:\\Work\\repo ', start: 'same' }))
+  assert.equal(b.repo, 'C:\\Work\\repo', 'the folder the user typed, trimmed')
+  assert.ok(!('sessionCwdMatch' in b))
+})
+
+test('the dialog folder field is editable, named repo, and starts on the detected folder', () => {
+  const A = load('detect-add.js').DetectAdd
+  const html = A.dialogHtml({ name: 'App', folder: 'C:\\Work\\repo\\app"' }, { current: { name: 'Flinki' }, bank: [] })
+  const input = html.match(/<label>Folder<input [^>]*>/)?.[0]
+  assert.ok(input, html)
+  assert.match(input, /name="repo"/)
+  assert.match(input, /value="C:\\Work\\repo\\app&quot;"/)
+  assert.doesNotMatch(input, /readonly/)
+})
+
+test('the Same as label names the orchestration on the first open: the bank is read before the projects, and its used name is the fallback', async () => {
+  const calls = []
+  let releaseBank = null
+  const answers = {
+    // a fresh install: this read seeds the bank, and only then does the project list name the orchestration
+    '/api/orchestrations': { entries: [{ id: 'o1234abcd', name: 'Flinki 28 Nov' }], used: { id: 'o1234abcd', name: 'Flinki 28 Nov' } },
+    '/api/projects': { projects: [{ id: 'flinki-v2', name: 'Flinki', current: true, orchestration: null }] },
+  }
+  const fetchFn = url => {
+    calls.push(url)
+    const reply = { ok: true, json: async () => answers[url] }
+    return url === '/api/orchestrations' ? new Promise(r => { releaseBank = () => r(reply) }) : Promise.resolve(reply)
+  }
+  const A = vm.runInContext(`${read('detect-add.js')}; window.DetectAdd`, vm.createContext({ window: {}, AbortSignal }))
+  const pending = A.context(fetchFn)
+  await settle()
+  assert.deepEqual(calls, ['/api/orchestrations'], 'the projects are not asked until the bank answered')
+  releaseBank()
+  const ctx = plain(await pending)
+  assert.deepEqual(calls, ['/api/orchestrations', '/api/projects'])
+  assert.deepEqual(ctx.current, { name: 'Flinki', orchestration: 'Flinki 28 Nov' })
+  assert.match(A.dialogHtml({ name: 'App', folder: 'c:/w/app' }, ctx), /Same as Flinki \(Flinki 28 Nov\)/)
 })
 
 test('the dialog offers the current project orchestration first, then the bank, names escaped', () => {
@@ -312,7 +369,7 @@ test('send posts the body to POST /api/projects and returns the project, or the 
   assert.equal(calls[0].url, '/api/projects')
   assert.equal(calls[0].init.method, 'POST')
   assert.equal(calls[0].init.headers['content-type'], 'application/json')
-  assert.deepEqual(JSON.parse(calls[0].init.body), { name: 'Odyssey', repo: 'c:/w/odyssey', sessionCwdMatch: 'odyssey', start: 'same' })
+  assert.deepEqual(JSON.parse(calls[0].init.body), { name: 'Odyssey', repo: 'c:/w/odyssey', start: 'same' })
 
   const refused = await A.send(orch, { name: 'Odyssey' }, answering(400, { error: 'That folder is already the project Odyssey.' }))
   assert.deepEqual(plain(refused), { error: 'That folder is already the project Odyssey.' })
@@ -574,6 +631,25 @@ test('no usage cached for this account: the card says so instead of showing zero
   assert.doesNotMatch(html, /0%/)
 })
 
+test('figures read more than 5 hours ago say they may be out of date and how to refresh them', () => {
+  const U = load('shell.js', 'project-usage.js').ProjectUsage
+  const now = Date.parse('2026-11-28T10:00:00.000Z')
+  const card = hoursAgo => U.cardHtml({ name: 'X', online: true, account: { email: 'me@x.com' }, usage: { session: { pct: 10, resetsAt: null }, week: null, fetchedAt: new Date(now - hoursAgo * 3600_000).toISOString() } }, now)
+  const stale = card(5 + 1 / 60)
+  assert.match(stale, />read 5h</)
+  assert.match(stale, /These figures are over 5 hours old, so they may be out of date\. Run \/usage in Claude Code to refresh\./)
+  assert.doesNotMatch(card(5 - 1 / 60), /out of date|Run \/usage/, 'under 5 hours: no note')
+  assert.doesNotMatch(U.cardHtml({ name: 'X', online: true, account: null, usage: { session: null, week: null, fetchedAt: null } }, now), /out of date/, 'no read time: no note')
+  assert.ok(!stale.includes('—'), 'no em dash')
+})
+
+test('an offline orchestration says its usage shows while its IDE is open, not that none was read', () => {
+  const U = load('project-usage.js').ProjectUsage
+  const html = U.cardHtml({ name: 'Odyssey', online: false, account: { email: 'me@x.com' }, usage: null }, Date.now())
+  assert.match(html, /Usage shows while its IDE is open\./)
+  assert.doesNotMatch(html, /No usage read yet/)
+})
+
 test('a figure read before its reset says it has reset since, a limit with no figure says so, and every value is escaped', () => {
   const U = load('shell.js', 'project-usage.js').ProjectUsage
   const now = Date.parse('2026-11-28T10:00:00.000Z')
@@ -629,6 +705,7 @@ const SELECT = {
   '[role="menu"]': n => n.role === 'menu',
   button: n => n.tag === 'button',
   ':focus-visible': n => n.focusVisible === true,
+  '[aria-modal="true"]': n => n.attrs['aria-modal'] === 'true',
 }
 const matches = (n, sel) => sel.split(',').some(s => {
   if (!SELECT[s.trim()]) throw new Error(`the stand-in page has no selector ${s}`)
@@ -935,6 +1012,56 @@ test('a name gone after a poll, one on the page but not on screen, or one whose 
   await page.detected([])
   assert.equal(page.cards.length, 0, 'nothing detected for it any more')
   assert.equal(again.attrs['aria-describedby'], undefined)
+})
+
+test('no card over an open modal that does not hold the name, such as the Switching to screen; one already open goes', async () => {
+  const odyssey = usageOf('Odyssey', 48)
+  const page = usagePage({ first: { orchestrations: [odyssey], seq: 1 } })
+  const name = page.name(odyssey.key)
+  const modal = (box = { left: 0, top: 0, bottom: 800, width: 1200, height: 800 }, kids = []) => {
+    const m = page.el({ box, kids })
+    m.attrs['aria-modal'] = 'true'
+    return m
+  }
+
+  const hidden = page.put(modal(NO_BOX)) // a dialog kept on the page while closed (lightbox.js, palette.js)
+  page.hover(name)
+  assert.equal(page.cards.length, 1, 'a hidden modal blocks nothing')
+  page.leave(name)
+
+  const waitButton = page.el({ tag: 'button', box: { left: 500, top: 380, bottom: 410, width: 100, height: 30 } })
+  const wait = page.put(modal(undefined, [waitButton]))
+  page.hover(name)
+  assert.equal(page.cards.length, 0, 'an open modal: no card')
+  page.focus(name)
+  assert.equal(page.cards.length, 0, 'nor by keyboard')
+  assert.equal(name.attrs['aria-describedby'], undefined)
+  page.blur(name)
+
+  // a card open, then the Switching to screen opens and puts focus on its button by script
+  page.tops = page.tops.filter(n => n !== wait)
+  page.hover(name)
+  assert.equal(page.cards.length, 1)
+  page.put(wait)
+  page.focus(waitButton, { mouse: true })
+  assert.equal(page.cards.length, 0, 'the open card goes when focus moves into the modal')
+  assert.equal(name.attrs['aria-describedby'], undefined)
+
+  // a card focus opened, when a modal opens without moving focus: the next poll hides it
+  page.tops = page.tops.filter(n => n !== wait)
+  page.focus(name)
+  assert.equal(page.cards.length, 1)
+  page.put(wait)
+  await page.detected([odyssey])
+  assert.equal(page.cards.length, 0, 'gone on the next poll')
+  page.blur(name)
+
+  // a name inside the modal still gets its card
+  page.tops = page.tops.filter(n => n !== wait && n !== hidden)
+  const inner = page.el({ tag: 'button', data: { 'usage-key': odyssey.key }, box: { left: 300, top: 300, bottom: 320, width: 80, height: 20 } })
+  page.put(modal(undefined, [inner]))
+  page.hover(inner)
+  assert.equal(page.cards.length, 1, 'the modal holds the name')
 })
 
 test('project-usage.js loads right after orch-cards.js, on the desktop page only, and is in npm run check', () => {

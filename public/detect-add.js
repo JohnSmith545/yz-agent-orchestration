@@ -1,10 +1,13 @@
 // Add a detected orchestration as a project (the user, 2026-11-28: "will add that as project 2"; "i'm currently using
 // Flinki agent orchestration ... this is my default orchestration already, so the orchestration name should be
 // associated with the project and can be cloned to another project"). A small in-page dialog: the name (the folder
-// name by default), the folder (fixed), and which orchestration the new project starts with: the one this
+// name by default), the folder (the detected one, editable: the server refuses a folder inside a git repository and
+// names the repository folder to use instead), and which orchestration the new project starts with: the one this
 // dashboard's project uses now (cloned, the default) or any saved in the Orchestration bank. It posts to the
 // existing POST /api/projects (projects-routes.mjs), which copies that orchestration into the new project and
-// records which bank entry it came from, so the name stays with the project. The server error is shown in the
+// records which bank entry it came from, so the name stays with the project. It sends no sessionCwdMatch: the
+// server takes the last part of the folder it is given, so an edited folder never keeps the detected one's name.
+// An empty folder field sends the detected folder. The server error is shown in the
 // dialog, which stays open so the user can fix the name and try again.
 //
 // ⚠️ IT NEVER SWITCHES PROJECT: the toast after it offers Switch. That button is plain data,
@@ -16,15 +19,18 @@
 // toast is gone by then (notify.js removes the toast on click), so focus then goes to the Project menu button, where
 // the new project is listed.
 //
-//   PURE: DetectAdd.body(orch, { name, start }), DetectAdd.dialogHtml(orch, { current, bank }),
+//   PURE: DetectAdd.body(orch, { name, repo, start }), DetectAdd.dialogHtml(orch, { current, bank }),
 //         DetectAdd.addedToast(project) -> { html, action }
 //   POST: DetectAdd.send(orch, form, fetchFn?) -> { project } | { error }, never a throw (fetch injected in the tests)
+//   GET:  DetectAdd.context(fetchFn?) -> { current: { name, orchestration }, bank }, never a throw. The bank FIRST,
+//         then the projects: on a fresh install the first bank read saves the orchestration in use, and only after
+//         that does the project list name it, so asked together the first dialog said Same as Flinki with no name.
+//         The bank answer's `used` name is the fallback when the project list still has none.
 //   DOM:  DetectAdd.open(orch)
 (() => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
-  const lastPart = f => String(f || '').replace(/\\/g, '/').replace(/\/+$/, '').split('/').pop()
 
-  const body = (orch, { name, start } = {}) => ({ name: String(name || orch.name).trim(), repo: orch.folder, sessionCwdMatch: lastPart(orch.folder), start: start || 'same' })
+  const body = (orch, { name, repo, start } = {}) => ({ name: String(name || orch.name).trim(), repo: String(repo || '').trim() || orch.folder, start: start || 'same' })
 
   function dialogHtml(orch, { current, bank } = {}) {
     const same = `Same as ${current?.name || 'this project'}${current?.orchestration ? ` (${current.orchestration})` : ''}`
@@ -32,7 +38,7 @@
     return `<div class="dt-veil"><form class="dt-dialog" role="dialog" aria-modal="true" aria-labelledby="dtTitle">
         <h2 id="dtTitle">Add ${esc(orch.name)} as a project</h2>
         <label>Name<input name="name" maxlength="40" value="${esc(orch.name)}" autocomplete="off" required></label>
-        <label>Folder<input value="${esc(orch.folder)}" spellcheck="false" readonly></label>
+        <label>Folder<input name="repo" value="${esc(orch.folder)}" spellcheck="false" autocomplete="off" required></label>
         <label>Orchestration<select name="start">${opts}</select></label>
         <p class="dt-note">The orchestration is copied into the new project. The dashboard stays on ${esc(current?.name || 'this project')} until you switch.</p>
         <p class="dt-error" role="alert" hidden></p>
@@ -58,29 +64,33 @@
     }
   }
 
-  window.DetectAdd = { body, dialogHtml, addedToast, send, open }
+  /** The current project (its orchestration's name) and the bank; either missing still leaves the default. */
+  async function context(fetchFn = fetch) {
+    const get = async url => {
+      try {
+        // a timeout, so one request that never answers cannot leave `opening` set and every later click doing nothing
+        const r = await fetchFn(url, { cache: 'no-store', signal: AbortSignal.timeout?.(8000) })
+        return r.ok ? await r.json() : null
+      } catch {
+        return null
+      }
+    }
+    const bank = await get('/api/orchestrations') // first: see GET above
+    const projects = await get('/api/projects')
+    const cur = projects?.projects?.find?.(p => p.current) || projects?.current
+    return {
+      current: { name: cur?.name, orchestration: cur?.orchestration?.name || bank?.used?.name },
+      bank: Array.isArray(bank?.entries) ? bank.entries : [],
+    }
+  }
+
+  window.DetectAdd = { body, dialogHtml, addedToast, send, context, open }
   if (!window.document?.addEventListener) return // the tests load the pure part with no page
 
   document.addEventListener('notify:action', e => {
     const a = e.detail
     if (a?.name === 'switch-project' && typeof a.id === 'string' && a.id) window.ProjectMenu?.switchTo?.({ id: a.id, name: String(a.projectName || a.id) })
   })
-
-  /** The current project (its orchestration's name) and the bank; either missing still leaves the default. */
-  async function context() {
-    const get = async url => {
-      try {
-        // a timeout, so one request that never answers cannot leave `opening` set and every later click doing nothing
-        const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout?.(8000) })
-        return r.ok ? await r.json() : null
-      } catch {
-        return null
-      }
-    }
-    const [projects, bank] = await Promise.all([get('/api/projects'), get('/api/orchestrations')])
-    const cur = projects?.projects?.find?.(p => p.current) || projects?.current
-    return { current: { name: cur?.name, orchestration: cur?.orchestration?.name }, bank: Array.isArray(bank?.entries) ? bank.entries : [] }
-  }
 
   // ONE dialog at a time: a second click (another toast, the alerts history) focuses the open one.
   let veil = null

@@ -63,8 +63,12 @@
 
   // Storage first, so every tab of this browser shares one seq. The page keeps its own copy too: with storage
   // blocked (or empty after the user cleared it) every poll would otherwise look like a first visit and show nothing.
+  // ⚠️ When the last write failed (storage full, or read only) the page copy wins: storage that still READS would
+  // give back the stale seq of an older write, and the events since then would toast again on every poll.
   let kept = null
+  let wroteLast = true
   const remembered = () => {
+    if (!wroteLast) return kept
     try {
       const v = Number.parseInt(localStorage.getItem(KEY), 10)
       if (Number.isInteger(v)) return v
@@ -73,7 +77,12 @@
   }
   const remember = seq => {
     kept = seq
-    try { localStorage.setItem(KEY, String(seq)) } catch { /* kept for this page only */ }
+    try {
+      localStorage.setItem(KEY, String(seq))
+      wroteLast = true
+    } catch {
+      wroteLast = false // kept for this page only
+    }
   }
 
   // A poll still waiting on the server makes the next tick skip, so two never overlap (and never toast twice).
