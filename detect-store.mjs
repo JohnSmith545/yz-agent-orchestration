@@ -8,11 +8,18 @@
 //   - new      a folder never seen before
 //   - offline  a folder not seen for graceMs (30 s): one missed scan while a session file is rewritten is not offline
 //   - online   a folder seen again after it went offline
+//   - forgotten  a folder that is offline, is not a project and was last seen more than dropMs (30 days) ago is
+//                deleted, so folders opened once do not pile up forever. Seen again after that, it is new again.
+//                A project entry is kept forever, so its online toast still fires when its IDE opens again.
 //   - The log keeps the newest `keep` (50) events, each with a rising seq the page asks after (?since=seq).
 //   - Usage is never saved (it is fresh on every scan); the account's email and name are, to show who ran it last.
 //
-//   PURE: step(prev, live, now, { graceMs, keep }) -> { state, events }
+//   PURE: step(prev, live, now, { graceMs, keep, dropMs }) -> { state, events }
 //   FILE: DETECT_FILE, readState(file), writeState(file, state)
+//
+// readState checks the file by hand, as a person may have edited it: a `seen` that is not a plain object is no
+// state at all; an entry that is not an object, or whose lastSeen is not a number, is dropped; a seq that is not a
+// number is 0.
 import fs from 'node:fs'
 import path from 'node:path'
 import { DATA_ROOT } from './project-store.mjs'
@@ -20,7 +27,7 @@ import { writeAtomic } from './atomic-write.mjs'
 
 export const DETECT_FILE = path.join(DATA_ROOT, 'detected.json')
 
-export function step(prev, live, now, { graceMs = 30_000, keep = 50 } = {}) {
+export function step(prev, live, now, { graceMs = 30_000, keep = 50, dropMs = 30 * 86_400_000 } = {}) {
   const first = !prev
   const state = { v: 1, seq: prev?.seq || 0, seen: { ...(prev?.seen || {}) }, log: [...(prev?.log || [])] }
   const events = []
@@ -44,7 +51,12 @@ export function step(prev, live, now, { graceMs = 30_000, keep = 50 } = {}) {
     }
   }
   for (const [key, s] of Object.entries(state.seen)) {
-    if (liveKeys.has(key) || !s.online || now - s.lastSeen < graceMs) continue
+    if (liveKeys.has(key)) continue
+    if (!s.online) {
+      if (!s.projectId && now - s.lastSeen > dropMs) delete state.seen[key]
+      continue
+    }
+    if (now - s.lastSeen < graceMs) continue
     state.seen[key] = { ...s, online: false }
     add('offline', key, s.name)
   }
@@ -55,7 +67,10 @@ export function step(prev, live, now, { graceMs = 30_000, keep = 50 } = {}) {
 export function readState(file = DETECT_FILE) {
   try {
     const s = JSON.parse(fs.readFileSync(file, 'utf8'))
-    return s && s.v === 1 && typeof s.seen === 'object' && Array.isArray(s.log) ? s : null
+    const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v)
+    if (!isObject(s) || s.v !== 1 || !isObject(s.seen) || !Array.isArray(s.log)) return null
+    const seen = Object.fromEntries(Object.entries(s.seen).filter(([, e]) => isObject(e) && typeof e.lastSeen === 'number' && Number.isFinite(e.lastSeen)))
+    return { ...s, seq: typeof s.seq === 'number' && Number.isFinite(s.seq) ? s.seq : 0, seen }
   } catch {
     return null
   }

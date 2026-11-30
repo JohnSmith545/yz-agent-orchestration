@@ -76,3 +76,46 @@ test('the saved state never holds usage, only who the account is', () => {
   const { state } = step(null, [O('flinki', 'Flinki', { usage: { session: { pct: 1 } } })], T0)
   assert.ok(!('usage' in state.seen.flinki))
 })
+
+const DAY = 86_400_000
+
+test('an offline folder that is not a project is forgotten 30 days after it was last seen; a project is kept forever', () => {
+  let s = step(null, [O('odyssey'), O('scratch'), O('flinki', 'Flinki', { projectId: 'flinki-v2' })], T0).state
+  s = step(s, [], T0 + 60_000).state // all three go offline
+  assert.deepEqual(Object.values(s.seen).map(x => x.online), [false, false, false])
+  let r = step(s, [O('scratch')], T0 + 29 * DAY)
+  assert.ok('odyssey' in r.state.seen, '29 days: still remembered')
+  r = step(r.state, [O('scratch')], T0 + 31 * DAY)
+  assert.ok(!('odyssey' in r.state.seen), '31 days offline and not a project: forgotten')
+  assert.ok('scratch' in r.state.seen, 'a folder seen again is kept')
+  assert.ok('flinki' in r.state.seen, 'a project entry is never forgotten')
+  r = step(r.state, [O('scratch'), O('flinki', 'Flinki', { projectId: 'flinki-v2' })], T0 + 90 * DAY)
+  assert.deepEqual(kinds(r), ['online:flinki'], 'so its online toast still fires when it comes back')
+})
+
+test('readState: a seen that is not a plain object is no state at all', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'det-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const file = path.join(dir, 'detected.json')
+  for (const seen of [null, [], 'x', 3]) {
+    fs.writeFileSync(file, JSON.stringify({ v: 1, seq: 1, seen, log: [] }))
+    assert.equal(readState(file), null, JSON.stringify(seen))
+  }
+})
+
+test('readState: hand-broken entries are dropped and a seq that is not a number is 0', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'det-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const file = path.join(dir, 'detected.json')
+  const good = { name: 'Odyssey', folder: 'c:/w/odyssey', projectId: null, ide: null, firstSeen: 'x', lastSeen: T0, online: false, account: null }
+  fs.writeFileSync(file, JSON.stringify({
+    v: 1, seq: 'seven', log: [],
+    seen: { good, text: 'nope', none: null, list: [1], when: { ...good, lastSeen: 'yesterday' }, gone: { ...good, lastSeen: undefined } },
+  }))
+  const s = readState(file)
+  assert.equal(s.seq, 0)
+  assert.deepEqual(Object.keys(s.seen), ['good'])
+  assert.deepEqual(s.seen.good, good)
+  // and a step over it does not crash
+  assert.doesNotThrow(() => step(s, [O('odyssey')], T0 + 1000))
+})
