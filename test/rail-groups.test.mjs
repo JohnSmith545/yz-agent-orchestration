@@ -270,7 +270,8 @@ test('a group head: a thin line in the theme colour, and a small muted label tha
   const label = rule(SHELL_CSS, '.rail-group-label')
   assert.match(label, /font-size:\s*11px/)
   assert.match(label, /color:\s*var\(--faint\)/)
-  assert.match(label, /background:\s*var\(--bg\)/)
+  // the rail's own colour (--rail since 2026-12-01), so the name still cuts its hairline cleanly on the rail
+  assert.match(label, /background:\s*var\(--rail\)/)
   assert.match(label, /opacity:\s*0/)
   assert.match(SHELL_CSS, /#rail\.open \.rail-group-label, #rail:has\(:focus-visible\) \.rail-group-label, \.rail-pinned #rail \.rail-group-label \{ opacity: 1; \}/)
   assert.doesNotMatch(SHELL_CSS.slice(SHELL_CSS.indexOf('.rail-group'), SHELL_CSS.indexOf('#railPhone')), /#[0-9a-f]{3,6}\b/i, 'tokens only, so dark mode follows')

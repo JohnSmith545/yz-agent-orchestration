@@ -23,7 +23,7 @@
      (QA, 390 px). The bar is var(--rail-w) high (shell.css), so the stack follows it if that ever changes. */
   .nt-stack { bottom: calc(var(--rail-w) + 8px); }
   #railMore.is-lit { color: var(--ink); }
-  #railMore.is-lit .rail-icon { background: var(--surface-3); }
+  #railMore.is-lit .rail-icon { background: var(--accent-soft); } /* as the rail's current icon (shell.css) */
   #railMore.is-lit::before {
     content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--accent);
   }

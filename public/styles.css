@@ -28,6 +28,7 @@
   --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
 
   --bg: #f6f6f7;
+  --rail: #fbfbfc; /* the rail (shell.css #rail), from the design */
   --surface: #ffffff;
   --surface-2: #f3f3f5;
   --surface-3: #e9e9ed;
@@ -105,6 +106,7 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #0e0e11;
+  --rail: #111114;
   --surface: #17171b;
   --surface-2: #1e1e23;
   --surface-3: #25252b;

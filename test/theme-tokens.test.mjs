@@ -129,9 +129,21 @@ test('text on a filled accent button stays readable, in both themes', () => {
 })
 
 test('every new token exists in both themes', () => {
-  for (const name of ['--inset', '--line-hi', '--line-dim', '--accent-text', '--accent-fill', '--glow', '--spot', '--bar-lo']) {
+  for (const name of ['--inset', '--line-hi', '--line-dim', '--accent-text', '--accent-fill', '--glow', '--spot', '--bar-lo', '--rail']) {
     assert.ok(light[name], `light ${name}`)
     assert.ok(dark[name], `dark ${name}`)
   }
   assert.equal(light['--radius-card'], '16px')
+})
+
+// Regression (browser check D2, 2026-11-30): the rail was painted with --bg, the same as the page, where the design
+// has it a step apart. Only its colour changes: its groups, links, order and sizes stay.
+test('the rail takes the design rail colour in both themes', () => {
+  assert.equal(light['--rail'].toLowerCase(), '#fbfbfc')
+  assert.equal(dark['--rail'].toLowerCase(), '#111114')
+  const shell = fs.readFileSync(path.join(HERE, '..', 'public', 'shell.css'), 'utf8')
+  assert.match(shell, /#rail \{[^}]*background: var\(--rail\);/)
+  // what sits ON the rail and cuts out against it follows: a group name cutting its hairline, the ring round Ask's dot
+  assert.match(shell, /\.rail-group-label \{[^}]*background: var\(--rail\);/)
+  assert.match(shell, /#railAsk \.rail-icon::after \{[^}]*box-shadow: 0 0 0 2px var\(--rail\);/)
 })
