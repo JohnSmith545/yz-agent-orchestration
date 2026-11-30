@@ -9,7 +9,8 @@
 // so the token is never kept, logged, saved or sent. Both are tested with planted fake secrets.
 //
 // A file is a claim, not proof: both folders keep files of processes that died without cleaning up, so every entry
-// is checked with alive(pid) and dropped when the process is gone.
+// is checked with alive(pid) and dropped when the process is gone. A pid of 0 or below is dropped first: process.kill
+// with 0 or a negative pid signals a whole process group (this one, for 0), so it would always look alive.
 //
 //   readSessions({ claudeDirs, alive?, fsp? }) -> [{ pid, sessionId, cwd, name, status, entrypoint, version, startedAt, claudeDir }]
 //   readIdeLocks({ claudeDirs, alive?, fsp? }) -> [{ pid, ideName, folders }]
@@ -48,7 +49,7 @@ export async function readSessions({ claudeDirs, alive = processAlive, fsp = fsP
     const dir = path.join(claudeDir, 'sessions')
     for (const f of await list(fsp, dir, /^\d+\.json$/)) {
       const s = await readJson(fsp, path.join(dir, f))
-      if (!s || !Number.isInteger(s.pid) || typeof s.cwd !== 'string' || !alive(s.pid)) continue
+      if (!s || !Number.isInteger(s.pid) || s.pid <= 0 || typeof s.cwd !== 'string' || !alive(s.pid)) continue
       out.push({
         pid: s.pid, sessionId: String(s.sessionId ?? ''), cwd: s.cwd, name: String(s.name ?? ''),
         status: s.status === 'busy' ? 'busy' : 'idle', entrypoint: String(s.entrypoint ?? ''),
@@ -67,7 +68,7 @@ export async function readIdeLocks({ claudeDirs, alive = processAlive, fsp = fsP
       const raw = await readJson(fsp, path.join(dir, f))
       // keep three fields, drop the rest (authToken among them) before anything else sees it
       const lock = raw && { pid: raw.pid, ideName: raw.ideName, folders: raw.workspaceFolders }
-      if (!lock || !Number.isInteger(lock.pid) || !Array.isArray(lock.folders) || !alive(lock.pid)) continue
+      if (!lock || !Number.isInteger(lock.pid) || lock.pid <= 0 || !Array.isArray(lock.folders) || !alive(lock.pid)) continue
       out.push({ pid: lock.pid, ideName: String(lock.ideName ?? 'IDE'), folders: lock.folders.filter(x => typeof x === 'string') })
     }
   }

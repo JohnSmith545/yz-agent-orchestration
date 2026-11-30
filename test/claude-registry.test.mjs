@@ -59,3 +59,14 @@ test('a Claude folder with no sessions or ide folder gives empty lists', async (
   assert.deepEqual(await readSessions({ claudeDirs: [dir], alive }), [])
   assert.deepEqual(await readIdeLocks({ claudeDirs: [dir], alive }), [])
 })
+
+test('a session or an IDE lock with pid 0 or below is skipped (process.kill(0) would test this very process group)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reg-pid-'))
+  fs.mkdirSync(path.join(dir, 'sessions'))
+  fs.mkdirSync(path.join(dir, 'ide'))
+  fs.writeFileSync(path.join(dir, 'sessions', '0.json'), JSON.stringify({ pid: 0, cwd: 'c:/w/zero', name: 'Zero' }))
+  fs.writeFileSync(path.join(dir, 'sessions', '1.json'), JSON.stringify({ pid: -5, cwd: 'c:/w/minus', name: 'Minus' }))
+  fs.writeFileSync(path.join(dir, 'ide', '0.lock'), JSON.stringify({ pid: 0, ideName: 'Cursor', workspaceFolders: ['c:/w/zero'] }))
+  assert.deepEqual(await readSessions({ claudeDirs: [dir], alive: () => true }), [])
+  assert.deepEqual(await readIdeLocks({ claudeDirs: [dir], alive: () => true }), [])
+})
