@@ -413,6 +413,28 @@ to see its diagram and rules, rename, duplicate or delete it, or **Use on this p
 page says what will change, saves the orchestration in use now to the bank under a dated name (so you can
 always switch back), and names any agent that has no session in this project yet.
 
+### Other orchestrations on this machine
+
+The dashboard notices Claude Code running in your other IDE windows, on other projects too. At the top of the
+**Agents** page there is a card for each one: its name, whether it is online or offline, the IDE, the Claude
+account it runs under and its agents. When a new one starts, a toast says **New agent orchestration detected**;
+when you close its IDE it says it went offline, and when you open it again, that it is online.
+
+Hover a card name, or a project name in the Project menu, to see its usage: the Claude account, and how much of
+the Session (5 hour) and Weekly limits it has used, with when each resets. Moving to the name with the keyboard
+shows it too. These figures are the ones Claude Code saved itself, and it does not refresh them often, so they
+can be hours old. When they are more than 5 hours old the card says so; run `/usage` in Claude Code to refresh
+them.
+
+**Add as project** on a card or a toast adds that folder as a project. You can change the name and the folder
+(if the folder is inside a git repository, the dashboard asks for the repository's top folder instead). The
+dashboard never switches to it by itself: the toast that follows has a **Switch** button for when you want to.
+
+What it reads: the session and IDE window files Claude Code keeps in its own folder, and its account file. It
+never opens the `.key` files and never keeps a token. What it keeps: `data/detected.json` on your machine, with
+the folder names and the account email and name, never usage. A folder that is not a project disappears from
+the cards 7 days after it was last seen.
+
 ### Glossary
 
 Every word the dashboard can explain, searchable, with your own wording when you write one. Section 5 has the

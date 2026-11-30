@@ -874,6 +874,30 @@ list only; its data and its repo stay.
   once. Limits: names of 60 characters, 50 entries, 256 KB each. A new per-agent store joins a style as one
   line in `STYLE_PARTS` (orchestration-parts.mjs).
 
+### Other orchestrations on this machine
+
+Every 10 seconds the server looks for Claude Code sessions running in any IDE window on this machine, and groups
+them by project folder (claude-registry.mjs, orchestration-detect.mjs, detect-routes.mjs).
+
+- **What it shows.** A row of cards at the top of the Agents page, one per orchestration: its name, online or
+  offline, the IDE, the Claude account and its agents. A toast says **New agent orchestration detected**, and
+  later that it is offline or online again. Hover a card name or a name in the Project menu, or give it keyboard
+  focus, for the usage card: the account, and Session (5 hour) and Weekly use with when each resets.
+- **What it reads.** In every folder of `claudeDirs`: `sessions/<pid>.json` and `ide/<n>.lock`, and the account
+  file (`~/.claude.json`, or `<dir>/.claude.json`). Never the `.key` files in `sessions/`, and never a token: the
+  IDE lock's `authToken` is dropped as it is read. From the account file it keeps only the account id, email,
+  name and organisation and the cached usage. The account id never reaches the page. Sessions in the temp folder
+  (the dashboard's own headless runs) are skipped.
+- **What it keeps.** `data/detected.json`: each folder's name and path, its project, its IDE, when it was seen,
+  the account email and name, and the last 50 events. Never usage. A folder that is not a project is listed
+  offline for 7 days and forgotten after 30.
+- **Add as project** opens a dialog with the name, the folder (editable: a folder inside a git repository is
+  refused, use the repository's top folder) and the orchestration to start with. It never switches by itself:
+  the toast after it offers **Switch**.
+- **Usage figures are Claude Code's own cached ones** and can lag by hours. Past 5 hours the card says so; run
+  `/usage` in Claude Code to refresh them.
+- `GET /api/detected` answers only a `Host` of this machine and is never served on the phone listener.
+
 ### Tickets (#/tickets)
 
 The page for a ticket collection (`factory.collections` in config.json, below). The page title is the
