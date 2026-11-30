@@ -47,7 +47,8 @@
 /* ─── this ticket's path: the one accent ─── */
 svg.dg.xp-path .dg-edge { stroke: var(--accent); }
 svg.dg.xp-path .dg-head { fill: var(--accent); }
-svg.dg.xp-path .xp-now .dg-shape { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2.5; }
+/* opaque: --accent-soft is see-through, and the edges behind the box showed through it */
+svg.dg.xp-path .xp-now .dg-shape { fill: color-mix(in srgb, var(--accent) 10%, var(--surface)); stroke: var(--accent); stroke-width: 2.5; }
 svg.dg.xp-path .xp-now .dg-sub { fill: var(--accent-text); }
 /* the steps still ahead (flow-route.js chart): a dashed accent outline, unfilled */
 svg.dg.xp-path .xp-next .dg-shape { fill: none; stroke: var(--accent); stroke-dasharray: 5 4; }
