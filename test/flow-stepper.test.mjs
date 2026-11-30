@@ -89,6 +89,16 @@ test('head line: a dropped or done ticket says so; an open one shows its current
   assert.match(S.html({ ...atStatus('blocked'), status: 'blocked' }), /<span>build · Security<\/span>/, 'the step says blocked already')
 })
 
+// Regression (browser check D1, real data, 2026-11-30): /api/pipeline gave a flow status done while its Security step
+// was still current, and the head read build · Security · done. The ended word shows only when no step is current.
+test('head line: a ticket said to be done or dropped while a step is still current never says done or dropped', () => {
+  for (const status of ['done', 'dropped']) {
+    const html = S.html({ ...TICKET, status })
+    assert.match(html, /<span>build · Security<\/span>/, status)
+    assert.doesNotMatch(html, new RegExp(`· ${status}<`), status)
+  }
+})
+
 // ═══ a step that has stopped ═══
 
 test('a blocked or failed step stands still: a full ring in the warn or bad colour, read out as its status', () => {

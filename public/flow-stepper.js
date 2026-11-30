@@ -28,6 +28,8 @@
   const stopped = s => s.state === 'current' && STOPPED.has(s.status)
   // the ticket statuses its head line names: an open or blocked one shows it on its current step instead
   const ENDED = new Set(['done', 'dropped'])
+  // ⚠️ Only when no step is current. Real data (2026-11-30) had a flow done while its Security step was still current,
+  // and the head read build · Security · done: two states at once. The steps win; the ended word waits for them.
 
   // role img: a label on a bare span or svg is not read out (the Evaluation page icons do the same, eval-need.js)
   const DONE = '<span class="fs-done" role="img" aria-label="done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>'
@@ -43,7 +45,8 @@
     const list = steps(ticket)
     if (!list.length) return ''
     // build or ask: /api/pipeline gives it as route.type (pipeline-routes.mjs spreads withRoute), not on the ticket
-    const sub = [ticket.type || ticket.route?.type, list.find(s => s.state === 'current')?.name, ENDED.has(ticket.status) ? ticket.status : ''].filter(Boolean).join(' · ')
+    const now = list.find(s => s.state === 'current')?.name
+    const sub = [ticket.type || ticket.route?.type, now, !now && ENDED.has(ticket.status) ? ticket.status : ''].filter(Boolean).join(' · ')
     const rows = list.map((s, i) => {
       const line = i < list.length - 1 ? '<span class="fs-line" aria-hidden="true"></span>' : ''
       const current = s.state === 'current' ? ' aria-current="step"' : ''
