@@ -795,7 +795,9 @@ Writes the stand-up you send each day, in your own format, from what the dashboa
 - **Daily** covers 00:00 of the last working day until now (on a Monday it starts on Friday), and is written as three
   sections: `Stand up, Tue 24 Nov` with each ticket as `ID: title — link` and short bullets under it, then
   **Blockers** (only what needs someone else or something outside your hands; `None` when there is none), then
-  **What's next**.
+  **What's next**. When the last working day had no commits, merged pull requests or flows, it covers the latest
+  earlier day that had some (up to 14 days back) until now, and the line says so:
+  `Covers Thu 19 Nov to now (nothing on Fri 20 Nov)`.
 - **This week** covers the last seven days and follows the weekly template: `Name:`, `Project:`, `This week — done:`,
   `Done Nov 19–25:` with one line per ticket and the merged pull requests, **Blockers**, and `This week — committing
   to:` with the next seven days.

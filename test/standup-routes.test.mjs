@@ -291,3 +291,121 @@ test('GET ticket: every day the ticket appeared, newest first, with its title, l
   assert.deepEqual(body.days.map(d => d.day), ['2026-11-24', '2026-11-20'])
   assert.deepEqual(body.days[0].entries[0].lines, ['- FLA-1: A thing — https://x/FLA-1'])
 })
+
+// ═══ the fallback: a quiet last working day uses the latest earlier day with work ═══
+// NOW is Wed 25 Nov, so the daily window starts on Tue 24 Nov; the look-back runs from Tue 10 Nov to Tue 24 Nov.
+
+const TUE = new Date(2026, 10, 24).toISOString()
+const THU = new Date(2026, 10, 19).toISOString()
+const LOOK_FROM = new Date(2026, 10, 10).toISOString()
+/** Facts for `window` with no work in it: the ticket list and what waits are there, as on any quiet day. */
+const quiet = async window => ({
+  ...(await stubFacts(window)), commits: [], merges: [], unmerged: [], flows: [],
+  waiting: [{ kind: 'ask', title: 'A question', reason: '', question: 'Which one?', tickets: ['FLA-1'] }],
+})
+
+/** A route of its own with `factsFn`, served on port 0 for one test; `fn(post)` gets a POST for that server. */
+async function onRoute(factsFn, fn) {
+  const route = makeStandupRoute({ port, generate: stubGenerate, facts: factsFn, log: e => A.appendRun(e, DIR), dir: DIR, now: () => NOW, prefixes: () => ['FLA'], linkOf: LINK })
+  const s = createServer(async (req, res) => { if (!(await route(req, res, new URL(req.url, 'http://x')))) res.writeHead(404).end() })
+  await new Promise(r => s.listen(0, '127.0.0.1', r))
+  try {
+    await fn(body => fetch(`http://127.0.0.1:${s.address().port}/api/standup/generate`, { method: 'POST', body: JSON.stringify(body) }))
+  } finally {
+    s.close()
+  }
+}
+/** Run one stand-up to its end and return its NDJSON lines. */
+const finish = async pending => {
+  await until(() => runs.length === 1)
+  runs[0].opts.onDelta('Stand up')
+  runs[0].end({ ok: true, cost: 0.05 })
+  return lines(await (await pending).text())
+}
+
+test('a last working day with work: no look-back, exactly ONE facts call', async () => {
+  await onRoute(stubFacts, async send => {
+    const got = await finish(send({ mode: 'daily' }))
+    assert.equal(gathered.length, 1)
+    assert.equal(got[0].window.from, TUE)
+    assert.equal(got[0].window.label, 'Covers Tue 24 Nov to now')
+    assert.equal(got[0].window.fallback, undefined)
+  })
+})
+
+test('a quiet last working day with work on Thursday: the stand-up covers Thursday to now, named after Thursday, and is saved so', async () => {
+  const thuWork = new Date(2026, 10, 19, 16, 40).toISOString()
+  const facts = async w => {
+    if (w.from === TUE) return quiet(w) // the last working day: tickets and a question, but no work
+    if (w.from === LOOK_FROM) {
+      assert.equal(w.to, TUE, 'the look-back ends where the quiet day starts')
+      return { ...(await quiet(w)), commits: [{ sha: 'c0', at: new Date(2026, 10, 17, 9).toISOString(), branch: 'x', subject: 'older', ids: [] }],
+        flows: [{ id: 'f1', title: 'A flow', status: 'done', agent: 'a', tickets: ['FLA-1'], updatedAt: thuWork, createdAt: new Date(2026, 10, 16).toISOString() }] }
+    }
+    return stubFacts(w) // the final window, Thursday to now
+  }
+  await onRoute(facts, async send => {
+    const got = await finish(send({ mode: 'daily' }))
+    assert.deepEqual(gathered.map(w => w.from), [TUE, LOOK_FROM, THU], 'the day, the look-back, then Thursday: at most two more reads')
+    const w = got[0].window
+    assert.equal(w.from, THU)
+    assert.equal(w.to, NOW.toISOString(), 'it runs to now, so later work is in')
+    assert.equal(w.heading, 'Stand up, Thu 19 Nov')
+    assert.equal(w.label, 'Covers Thu 19 Nov to now (nothing on Tue 24 Nov)')
+    assert.deepEqual(w.fallback, { from: 'Tue 24 Nov' })
+    assert.equal(got[0].counts.commits, 1, 'the facts line counts the final window s facts')
+    assert.match(runs[0].text, /^Heading: Stand up, Thu 19 Nov$/m, 'the model is told the Thursday heading')
+    assert.equal(got.at(-1).type, 'done')
+    const [e] = await logged(1)
+    assert.deepEqual(e.window, w, 'the archive keeps the same window')
+  })
+})
+
+test('nothing in the 14 days before: the original window', async () => {
+  await onRoute(quiet, async send => {
+    const got = await finish(send({ mode: 'daily' }))
+    assert.deepEqual(gathered.map(w => w.from), [TUE, LOOK_FROM])
+    assert.equal(got[0].window.from, TUE)
+    assert.equal(got[0].window.label, 'Covers Tue 24 Nov to now')
+    assert.equal(got[0].window.fallback, undefined)
+    assert.equal(got.at(-1).type, 'done')
+  })
+})
+
+test('a look-back read that throws keeps the original window, and the run still completes', async () => {
+  const facts = async w => {
+    if (w.from === LOOK_FROM) throw new Error('git broke')
+    return quiet(w)
+  }
+  await onRoute(facts, async send => {
+    const got = await finish(send({ mode: 'daily' }))
+    assert.deepEqual(got.map(l => l.type), ['facts', 'delta', 'done'])
+    assert.equal(got[0].window.from, TUE)
+    assert.equal(got[0].window.fallback, undefined)
+    const [e] = await logged(1)
+    assert.equal(e.window.from, TUE)
+  })
+})
+
+test('a final read that throws after a good look-back also keeps the original window and its facts', async () => {
+  const facts = async w => {
+    if (w.from === TUE) return quiet(w)
+    if (w.from === LOOK_FROM) return { ...(await quiet(w)), commits: [{ sha: 'c0', at: new Date(2026, 10, 19, 9).toISOString(), branch: 'x', subject: 'x', ids: [] }] }
+    throw new Error('git broke')
+  }
+  await onRoute(facts, async send => {
+    const got = await finish(send({ mode: 'daily' }))
+    assert.equal(gathered.length, 2, 'the third read threw before it was recorded')
+    assert.equal(got[0].window.from, TUE)
+    assert.equal(got[0].counts.commits, 0, 'the facts are the original day s')
+    assert.equal(got.at(-1).type, 'done')
+  })
+})
+
+test('the week never looks back, even when it is quiet', async () => {
+  await onRoute(quiet, async send => {
+    const got = await finish(send({ mode: 'week' }))
+    assert.equal(gathered.length, 1)
+    assert.equal(got[0].window.label, 'Covers Thu 19 Nov to Wed 25 Nov')
+  })
+})
