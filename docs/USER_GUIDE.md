@@ -267,7 +267,11 @@ The orchestration as a pipeline diagram, from **Request** to **Output**: the coo
 agent, **QA** and **Push**, with every ticket as a chip on the step it stands at now. Click a step for its
 details below the diagram; for an agent that is its card, with its subagents and a **Progress report**.
 Above the diagram, three brief cards show the **F1 score**, the **Time per job** and the **Tokens** of the last 30
-days, each with a bar per day and a link to **Evaluation**, where the full numbers are.
+days. Time per job and Tokens have a bar per day; the F1 score has none, as the scorecard is not counted per day.
+Each card links to **Evaluation**, where the full numbers are: **Pipeline time** and **Pipeline tokens** open it at
+that block. A card says **Loading…** until its numbers come and **Could not be read** when they could not be read
+(after a failed read it keeps the numbers it had). The dollar figure on Tokens is an estimate at API prices, so its
+line starts **est. cost**. When the window is narrow, or the side panel is open, the three cards stack.
 
 - **Human task** is you. It sits to the right of Agent 1, in the same row. Work with no code changes goes there
   (the dashed `no code changes` lane). A flow with by-hand steps waits there until you tick them all; anything else
@@ -282,9 +286,49 @@ an agent's card on Home, or a subagent row in its details card, for its **live v
 edit as a diff, the uncommitted changes in its worktree, and **Draft report**, a Markdown summary of a time
 window built from the transcript and git (no model writes it).
 
+#### Human review
+
+Under the diagram, the **Human review** box lists everything that cannot go on without you, newest first. Its head
+says how many of each kind wait (for example **13 questions · 2 by hand · 60 tickets**), and the chips under it
+(**All**, **Questions**, **By hand**, **Blocked**, **Tickets**) show one kind at a time. It opens on Questions while
+there are any, and remembers your choice in this browser. The number on **Agents** in the rail and the page head's
+**N waiting on you** count questions and by-hand work only: what keeps an agent waiting. Clicking the pill opens
+the box.
+
+- **Question**: an agent asked something. Answer it right in the box with Yes and No (or type an answer).
+- **By hand**: work only you can do (CI/CD, cloud setup, a console setting), with how many steps are done.
+- **Blocked**: a flow its agent marked blocked.
+- **Ticket**: a ticket marked no code yet or not codebase work that no flow covers yet. **Ask for steps** starts a
+  flow for it and asks the agent to write the steps for you (one message, about $0.30); they then show under
+  By hand.
+
+Each row says which agent waits, for how long, and why in one line. Click a title to open it at the right place:
+the question in its flow, the by-hand steps, or the ticket, which lands at the top of the screen. The address
+then names the flow, so a reload opens it again. When nothing waits on you the box says so in one line. With many
+rows it scrolls inside itself.
+
+### Evaluation
+
+The **Evaluation** page (in the **Quality** group of the rail, after Learn) says how well the pipeline works, and how
+far its numbers can be trusted yet. Top to bottom:
+
+- **Outputs still needed**: a score from a handful of outputs is a guess. The big number is how many more judged
+  outputs it takes before every score is within the margin of error you pick (**±5**, **±10** or **±15** points, at
+  95% confidence; the choice is remembered in this browser). The sentence under it says how long that takes at the
+  current pace (the outputs judged in the last 30 days). One row per score (**Right first time**, **Recall**,
+  **Precision**, **Accuracy**) shows what it has, what it needs, and a check once it has enough. If the pace could
+  not be read, the sentence says so and the card tries again in a minute; after one good read it keeps that pace.
+- **Pipeline score**: the whole pipeline scored the way a machine-learning model is, in five tiles: **Precision**,
+  **Recall**, **F-score** (F1 or F4), **Accuracy** and **Correctness**. Its **7 days | 30 days | All** switch sets
+  the blocks under it too, and **How it is counted** opens the counts behind the tiles.
+- **Pipeline time** and **Pipeline tokens**, below.
+
+Every part is read again when the page opens, every minute while it shows, and on **Refresh**. The brief cards on the
+Agents page link here.
+
 #### Pipeline time
 
-On the **Evaluation** page, under the **Pipeline score**, **Pipeline time** says how much work the agents finish and how long it takes. It counts
+Under the **Pipeline score**, **Pipeline time** says how much work the agents finish and how long it takes. It counts
 over the same period as the score: the score's **7 days | 30 days | All** switch sets both.
 
 - **Finished**: tickets finished in the period, and other jobs (finished flows with no ticket). Finished means what
@@ -341,27 +385,6 @@ prices come from.
 
 **Prices change.** The built-in prices were read from Anthropic's public pricing page on 2026-11-25. To keep them
 current, or to add a model, set `tokens.prices` in `config.json` (see the README) and restart the dashboard.
-
-#### Human review
-
-Under the diagram, the **Human review** box lists everything that cannot go on without you, newest first. Its head
-says how many of each kind wait (for example **13 questions · 2 by hand · 60 tickets**), and the chips under it
-(**All**, **Questions**, **By hand**, **Blocked**, **Tickets**) show one kind at a time. It opens on Questions while
-there are any, and remembers your choice in this browser. The number on **Agents** in the rail and the page head's
-**N waiting on you** count questions and by-hand work only: what keeps an agent waiting. Clicking the pill opens
-the box.
-
-- **Question**: an agent asked something. Answer it right in the box with Yes and No (or type an answer).
-- **By hand**: work only you can do (CI/CD, cloud setup, a console setting), with how many steps are done.
-- **Blocked**: a flow its agent marked blocked.
-- **Ticket**: a ticket marked no code yet or not codebase work that no flow covers yet. **Ask for steps** starts a
-  flow for it and asks the agent to write the steps for you (one message, about $0.30); they then show under
-  By hand.
-
-Each row says which agent waits, for how long, and why in one line. Click a title to open it at the right place:
-the question in its flow, the by-hand steps, or the ticket, which lands at the top of the screen. The address
-then names the flow, so a reload opens it again. When nothing waits on you the box says so in one line. With many
-rows it scrolls inside itself.
 
 ### Subagents
 
