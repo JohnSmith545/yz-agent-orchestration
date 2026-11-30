@@ -5,9 +5,10 @@
 // Figures come from the last detection poll (detect-watch.js); nothing is fetched on hover.
 // Desktop only: phone.html never loads it.
 //
-// ═══ KEYBOARD ═══ Focusing an orchestration card name, or the rail Project button (its name is a span INSIDE the
-// button, so focus looks inside it), shows the card; blur and Escape hide it. The rows of the open Project menu are
-// hover only, on purpose: a card under a focused row would cover the rows below while arrowing through the menu.
+// ═══ KEYBOARD ═══ Keyboard focus (:focus-visible, never a click) on an orchestration card name, or on the rail
+// Project button (its name is a span INSIDE the button, so focus looks inside it), shows the card; blur and Escape
+// hide it. The rows of the open Project menu are hover only, on purpose: a card under a focused row would cover the
+// rows below while arrowing through the menu.
 // Escape is heard in the capture phase, because the Project menu stops it from bubbling when it closes.
 // It is a tooltip (role=tooltip): aria-describedby goes on the focused button, or on the hovered name. A card focus
 // opened stays when the pointer passes over and leaves, as long as its button keeps focus.
@@ -129,7 +130,14 @@
     if (shown.via === 'focus' && document.activeElement === shown.owner) return // focus opened it and still holds it
     hide()
   })
-  document.addEventListener('focusin', e => { const at = focusedName(e.target); if (at) show(at, e.target, 'focus') })
+  // keyboard focus only (:focus-visible, which focus put back by script after a key press also matches): a click
+  // focuses the button too, and a card it opened would stay after the pointer left, under the rail name once the
+  // menu closes, or over the Switching to screen until the page reloads
+  document.addEventListener('focusin', e => {
+    if (!e.target.matches?.(':focus-visible')) return
+    const at = focusedName(e.target)
+    if (at) show(at, e.target, 'focus')
+  })
   // by the owner, the focused element whose name focusedName found (inside it, for the rail Project button): the
   // Project menu redraws the inside of that button (paintButton) while it keeps focus, so its name can be a new span
   document.addEventListener('focusout', e => { if (shown?.via === 'focus' && e.target === shown.owner) hide() })

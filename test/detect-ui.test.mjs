@@ -618,7 +618,8 @@ test('the rail project names carry their project id for the hover card', () => {
  * while its top is on the page. The document records each listener with its phase and dispatches the capture ones,
  * then page.own[type] (the target's own listener, which may stopPropagation as project-menu.js does on Escape),
  * then the bubbling ones unless stopped. elementFromPoint gives the deepest connected node whose box holds the point.
- * hover, leave, focus and blur send the events a browser would, with the pointer at the middle of the box.
+ * hover, leave, focus and blur send the events a browser would, with the pointer at the middle of the box. focus is
+ * keyboard focus (the node matches :focus-visible) unless { mouse: true }, as a click that focuses a button.
  * detected(list, repaint?) sends the poll event with `repaint` run by a LATER listener (orch-cards.js repaints in its
  * own listener, added after this file loads), then lets the microtasks run. A card holds the cardHtml string.
  */
@@ -627,6 +628,7 @@ const SELECT = {
   '[data-usage-project]': n => n.dataset.usageProject !== undefined,
   '[role="menu"]': n => n.role === 'menu',
   button: n => n.tag === 'button',
+  ':focus-visible': n => n.focusVisible === true,
 }
 const matches = (n, sel) => sel.split(',').some(s => {
   if (!SELECT[s.trim()]) throw new Error(`the stand-in page has no selector ${s}`)
@@ -688,8 +690,8 @@ function usagePage({ first, height = 800 }) {
   page.send = (type, ev) => document.dispatchEvent({ type, ...ev })
   page.hover = n => page.send('pointerover', { target: n, clientX: n.box.left + n.box.width / 2, clientY: n.box.top + n.box.height / 2 })
   page.leave = n => page.send('pointerout', { target: n, relatedTarget: null })
-  page.focus = n => { document.activeElement = n; page.send('focusin', { target: n }) }
-  page.blur = n => { page.send('focusout', { target: n }); document.activeElement = null }
+  page.focus = (n, { mouse = false } = {}) => { document.activeElement = n; n.focusVisible = !mouse; page.send('focusin', { target: n }) }
+  page.blur = n => { page.send('focusout', { target: n }); n.focusVisible = false; document.activeElement = null }
   page.document = document
   page.detected = async (orchestrations, repaint) => {
     const later = { type: 'detected', fn: () => repaint?.(), capture: false }
@@ -737,6 +739,34 @@ test('focusing an orchestration card name shows its card, described by it; blur 
   page.blur(name)
   assert.equal(page.cards.length, 0)
   assert.equal(name.attrs['aria-describedby'], undefined)
+})
+
+test('a click that focuses a name opens no card: only keyboard focus (:focus-visible) does', () => {
+  const odyssey = usageOf('Odyssey', 48)
+  const page = usagePage({ first: { orchestrations: [odyssey], seq: 1 } })
+  const name = page.name(odyssey.key)
+  page.focus(name, { mouse: true })
+  assert.equal(page.cards.length, 0, 'clicked: no card left behind when the pointer goes')
+  assert.equal(name.attrs['aria-describedby'], undefined)
+  page.blur(name)
+
+  // the pointer opened it, then the click focused the name: it is still the pointer card, so leaving hides it
+  page.hover(name)
+  page.focus(name, { mouse: true })
+  page.leave(name)
+  assert.equal(page.cards.length, 0)
+  page.blur(name)
+
+  // the Project menu closed with the mouse: project-menu.js puts focus back on the rail button by script
+  const line = page.el({ data: { 'usage-project': 'odyssey' }, box: { left: 52, top: 14, bottom: 32, width: 120, height: 18 } })
+  const button = page.put(page.el({ tag: 'button', box: { left: 8, top: 8, bottom: 56, width: 200, height: 48 }, kids: [line] }))
+  page.focus(button, { mouse: true })
+  assert.equal(page.cards.length, 0, 'no card under the rail name, nor over the Switching to screen')
+  page.blur(button)
+
+  page.focus(button)
+  assert.equal(page.cards.length, 1, 'keyboard focus, or focus put back after a key, still shows it')
+  assert.equal(button.attrs['aria-describedby'], 'puCard')
 })
 
 test('the rail Project button: focus finds the name inside it, the card hangs under that name, and the button is described by it', () => {
