@@ -10,9 +10,11 @@
 // far. ⚠️ Not the 30 day one: a rolling window holds about the same count at a steady pace, so the gap would never
 // close and the time estimate would never come true.
 // THE PACE: outputs judged right or wrong in the last 30 days (correctness.judged on GET /api/score?days=30) / 30.
-// When that read fails the pace is unknown and the sentence says so.
+// When that read fails the last pace read stays. With no pace read yet at all the sentence says the pace could not be
+// read, ⚠️ never that nothing was judged: that is a different fact (a pace of 0), and it was not known.
 //
 //   PURE: MARGINS, needFor(p, m), rows(all, m), headline(rows, perDay, m), html(all, m, recent)
+//         headline: perDay null (never read) and 0 (read, nothing judged) say different things
 //   DOM:  EvalNeed.create(el) -> { refresh() }   reads both scorecards
 (() => {
   const MARGINS = Object.freeze([0.05, 0.1, 0.15])
@@ -47,6 +49,8 @@
     const number = Math.max(0, ...list.map(r => r.more))
     const lead = `For every score to be within ${lab(m)} points: `
     if (!number) return { number, why: `${lead}every number is already within that margin.` }
+    // null: the 30 day scorecard was never read. 0: it was, and nothing was judged in it
+    if (perDay == null) return { number, why: `${lead}the pace could not be read. It tries again in a minute.` }
     if (!(perDay > 0)) return { number, why: `${lead}nothing was judged in the last 30 days, so there is no pace to go by yet.` }
     const days = Math.ceil(number / perDay)
     const judged = Math.round(perDay * 30)
@@ -59,10 +63,10 @@
   const ring = pct => `<svg class="ev-ring" role="img" viewBox="0 0 20 20" aria-label="not enough yet"><circle cx="10" cy="10" r="8.2"/><circle class="ev-arc" cx="10" cy="10" r="8.2" stroke-dasharray="${((pct / 100) * 51.5).toFixed(1)} 60" transform="rotate(-90 10 10)"/></svg>`
 
   /** The card's three parts as html: the head (title and margin switch), the live part (big number and sentence),
-   *  the rows. `recent` is the 30 day scorecard, or null when it could not be read (the pace is then unknown). */
+   *  the rows. `recent` is the 30 day scorecard, or null when it was never read (the pace is then unknown). */
   function parts(all, m, recent) {
     const list = rows(all, m)
-    const h = headline(list, (Number(recent?.correctness?.judged) || 0) / 30, m)
+    const h = headline(list, recent ? (Number(recent.correctness?.judged) || 0) / 30 : null, m)
     const margins = MARGINS.map(x => `<button type="button" class="ev-margin" data-margin="${x}" aria-pressed="${x === m}">${lab(x)}</button>`).join('')
     return {
       head: `<span class="ev-need-title"><b>Outputs still needed</b><span>95% confidence · margin of error</span></span>
@@ -95,7 +99,7 @@
       if (MARGINS.includes(saved)) margin = saved
     } catch { /* storage blocked: keep ±10 */ }
     let all = null // the all-time scorecard: every have count and p value
-    let recent = null // the 30 day scorecard: only the pace
+    let recent = null // the 30 day scorecard: only the pace; the last good one stays when a read fails
     let drawn = null // the parts last written; null until the card is drawn whole
     function paint() {
       if (!all) return
@@ -123,7 +127,7 @@
         return
       }
       all = allTime
-      recent = last30 // null when only the 30 day read failed: the counts show, the pace is unknown
+      recent = last30 || recent // only the 30 day read failed: the counts show, with the last pace read (if any)
       paint()
     }
     return { refresh }

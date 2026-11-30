@@ -68,7 +68,17 @@ test('html: the gap from the all-time scorecard, the pace from the 30 day one', 
   const html = N.html(SCORE, 0.1, recent)
   assert.match(html, /<span class="ev-num">74<\/span>/)
   assert.ok(html.includes('For every score to be within ±10 points: about 6 months at the current pace (12 judged in 30 days).'))
-  assert.ok(N.html(SCORE, 0.1).includes('there is no pace to go by yet'), 'no 30 day scorecard: the pace is unknown')
+  // Regression (final review, 2026-12-01): with no 30 day scorecard it said nothing was judged, which was not known
+  assert.ok(N.html(SCORE, 0.1).includes('the pace could not be read. It tries again in a minute.'), 'no 30 day scorecard: the pace is unknown, not zero')
+  assert.ok(!N.html(SCORE, 0.1).includes('nothing was judged'))
+})
+
+test('headline with no pace at all (the 30 day read never answered) says it could not be read, never that nothing was judged', () => {
+  for (const perDay of [null, undefined]) {
+    const h = plain(N.headline(N.rows(SCORE, 0.1), perDay, 0.1))
+    assert.equal(h.number, 74)
+    assert.equal(h.why, 'For every score to be within ±10 points: the pace could not be read. It tries again in a minute.')
+  }
 })
 
 test('headline when every score is already inside the margin', () => {
@@ -217,7 +227,21 @@ test('create: when only the 30 day read fails, the counts show and the pace is u
   await part.refresh()
   assert.match(el.innerHTML, /<span class="ev-num">74<\/span>/)
   assert.ok(el.innerHTML.includes('12/86 · 74 more'))
-  assert.ok(el.innerHTML.includes('nothing was judged in the last 30 days, so there is no pace to go by yet.'))
+  // Regression (final review, 2026-12-01): this said nothing was judged in the last 30 days, which was not known
+  assert.ok(el.innerHTML.includes('For every score to be within ±10 points: the pace could not be read. It tries again in a minute.'))
+  assert.ok(!el.innerHTML.includes('nothing was judged'))
+})
+
+test('create: a 30 day read that fails after a good one keeps the last pace', async () => {
+  let down = false
+  const { part, el } = card({ respond: url => (url.endsWith('days=all') ? ok(SCORE) : down ? DOWN : ok(RECENT)) })
+  await part.refresh()
+  const pace = 'about 12 months at the current pace (6 judged in 30 days).'
+  assert.ok(el.innerHTML.includes(pace))
+  down = true
+  await part.refresh()
+  assert.ok(el.innerHTML.includes(pace), 'the last pace stays')
+  assert.ok(!el.innerHTML.includes('could not be read'))
 })
 
 test('create: a remembered margin is used, and a remembered value that is not a margin is ignored', async () => {
