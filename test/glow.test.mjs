@@ -54,7 +54,7 @@ function load({ reduce = false } = {}) {
   vm.runInContext(read('glow.js'), ctx)
   // a pointer event whose target sits inside `over` (or on no card at all)
   const move = (over, x, y, pointerType = 'mouse') => on.pointermove.forEach(fn => fn({ target: { closest: s => (s === '[data-glow]' ? over : null) }, clientX: x, clientY: y, pointerType }))
-  const leave = () => on.pointerleave.forEach(fn => fn({}))
+  const leave = () => on.pointerout.forEach(fn => fn({ relatedTarget: null })) // out of the window
   return { on, opts, mq, move, leave, Glow: ctx.window.Glow }
 }
 
@@ -62,7 +62,7 @@ test('glow.js starts itself on the document with ONE passive pointermove listene
   const g = load()
   assert.equal(g.on.pointermove.length, 1)
   assert.equal(g.opts.pointermove?.passive, true, 'it never blocks scrolling')
-  assert.equal(g.on.pointerleave.length, 1)
+  assert.equal(g.on.pointerout.length, 1)
   assert.equal(typeof g.Glow.start, 'function')
 })
 
@@ -155,4 +155,25 @@ test('a box too narrow for the tile and its name drops the tile, so no name ever
   // each box is its own size container; under 124 px inside (Human task, 75 px, plus the tile, gap and padding)
   assert.match(css, /\.pl-node\s*\{[^}]*container-type:\s*inline-size/)
   assert.match(css, /@container \(width < 124px\) \{ \.pl-node-tile \{ display: none; \} \}/)
+})
+
+// ═══ final fix wave (2026-12-01) ═══
+
+// Regression: pointerleave never fires on document, so a card stayed lit when the pointer left the window from it.
+test('the pointer leaving the window (pointerout with no relatedTarget) puts the light out; moving between elements does not', () => {
+  const g = load()
+  assert.equal(g.on.pointerleave, undefined, 'no pointerleave on the document: it never fires there')
+  assert.equal(g.on.pointerout?.length, 1)
+  const a = card()
+  g.move(a, 120, 60)
+  g.on.pointerout.forEach(fn => fn({ relatedTarget: {} }))
+  assert.ok(a.classes.has('glowing'), 'onto another element inside the page: the light stays')
+  g.on.pointerout.forEach(fn => fn({ relatedTarget: null }))
+  assert.ok(!a.classes.has('glowing'), 'out of the window: the light goes out')
+})
+
+test('Glow.start() with no root listens on the document, as its header says', () => {
+  const g = load()
+  g.Glow.start()
+  assert.equal(g.on.pointermove.length, 2)
 })

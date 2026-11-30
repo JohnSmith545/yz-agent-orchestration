@@ -5,7 +5,7 @@
 //
 //   Glow.start(root = document)   called once by this file
 (() => {
-  function start(root) {
+  function start(root = window.document) {
     const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)')
     let lit = null
     const clear = () => { lit?.classList.remove('glowing'); lit = null }
@@ -20,7 +20,9 @@
       card.classList.add('glowing')
       lit = card
     }, { passive: true })
-    root.addEventListener('pointerleave', clear)
+    // the pointer left the window: pointerout with no element to go to. ⚠️ Not pointerleave: it does not bubble and
+    // never fires on the document, so a card stayed lit when the pointer left the window straight from it.
+    root.addEventListener('pointerout', e => { if (!e.relatedTarget) clear() })
   }
   window.Glow = { start }
   if (window.document) start(window.document)
