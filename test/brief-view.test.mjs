@@ -37,12 +37,32 @@ test('three cards in order: F1, time per job, tokens', () => {
   assert.equal(c[0].href, '#/evaluation')
 })
 
-test('a card with nothing to show yet says so and keeps its link', () => {
-  const c = plain(B.cards({ score: null, time: null, tokens: null }))
-  for (const card of c) {
-    assert.equal(card.empty, true)
-    assert.equal(card.href, '#/evaluation')
+// Regression (final review, 2026-12-01): a card with no answer YET said No scorecard yet, No finished job yet and No
+// tokens yet, which claims there is no data. Until an answer comes it says Loading…; a read that failed says so.
+test('a card with no answer yet says Loading…, not that there is no data, and keeps its link', () => {
+  for (const c of [plain(B.cards({ score: null, time: null, tokens: null })), plain(B.cards({}, { score: 'loading', time: 'loading', tokens: 'loading' }))]) {
+    for (const card of c) {
+      assert.equal(card.empty, true)
+      assert.equal(card.value, '–')
+      assert.equal(card.sub, 'Loading…')
+      assert.ok(card.href.startsWith('#/evaluation'))
+    }
   }
+})
+
+test('a card whose read failed before any answer came says Could not be read', () => {
+  const c = plain(B.cards({}, { score: 'failed', time: 'failed', tokens: 'failed' }))
+  for (const card of c) {
+    assert.equal(card.value, '–')
+    assert.equal(card.sub, 'Could not be read')
+    assert.equal(card.empty, true)
+  }
+})
+
+test('a failed read after a good one keeps the last numbers (the card shows what it has, not the failure)', () => {
+  const [f1, time] = plain(B.cards({ score: SCORE, time: TIME }, { score: 'failed', time: 'failed', tokens: 'loading' }))
+  assert.equal(f1.value, '89%')
+  assert.equal(time.value, '2 h')
 })
 
 test('html: one card per entry, an icon tile each, a bar strip, the link text, values escaped', () => {
@@ -98,11 +118,13 @@ test('the time card: the median time per job, how many finished, and the bars pe
   assert.equal(time.empty, false)
 })
 
-test('the tokens card: the estimated cost without about, the tokens and the cache share, tokens a job', () => {
+// Regression (final review, 2026-12-01): the value was a bare $12.50, which reads as a bill. The cost is an estimate at
+// API prices, and the line under the title says so first.
+test('the tokens card: the estimated cost, said to be an estimate, the tokens and the cache share, tokens a job', () => {
   const [, , tokens] = plain(B.cards({ tokens: TOKENS }))
   assert.equal(tokens.title, 'Tokens')
   assert.equal(tokens.value, '$12.50')
-  assert.equal(tokens.sub, '1.2M · 92.3% cached')
+  assert.equal(tokens.sub, 'est. cost · 1.2M · 92.3% cached')
   assert.equal(tokens.foot, '45.2K a job')
   assert.deepEqual(tokens.bars.map(b => b.height), [100, 50])
   assert.equal(tokens.empty, false)
@@ -181,6 +203,31 @@ test('every card names where its full numbers are', () => {
   assert.deepEqual(c.map(x => x.link), ['Evaluation', 'Pipeline time', 'Pipeline tokens'])
 })
 
+// Regression (final review, 2026-12-01): Pipeline time and Pipeline tokens both opened the top of Evaluation, where
+// neither strip is. Each link names its strip, and evaluation-page.js scrolls to it.
+test('the Pipeline time and Pipeline tokens links open Evaluation at their own strip', () => {
+  const c = plain(B.cards({}))
+  assert.deepEqual(c.map(x => x.href), ['#/evaluation', '#/evaluation?part=time', '#/evaluation?part=tokens'])
+})
+
+test('Pipeline tokens while the transcripts are first read: the view own building words, never None or Loading', () => {
+  const empty = plain(B.cards({ tokens: { window: { days: 30 }, totals: { all: 0 }, bars: [], building: true, progress: 0.4 } }))[2]
+  assert.equal(empty.value, '–')
+  assert.equal(empty.sub, 'Still reading the transcripts.')
+  const partial = plain(B.cards({ tokens: { ...TOKENS, building: true, progress: 0.4 } }))[2]
+  assert.equal(partial.value, '$12.50', 'the numbers so far still show')
+  assert.equal(partial.foot, 'Still reading the transcripts.', 'and the foot says they are partial')
+  // the same words as TokenView, so the two can never drift apart
+  const tile = ctx.window.TokenView.tiles({ window: { days: 30 }, totals: { all: 0 }, building: true }).find(t => t.key === 'tokens')
+  assert.equal(empty.sub, tile.line)
+})
+
+// Regression (final review, 2026-12-01): the F1 card has no per day bars, and drew an empty 34 px band for them.
+test('html: a card with no bars draws no bar strip at all', () => {
+  const html = B.html([{ key: 'f1', title: 'F1', value: '89%', sub: 's', foot: 'f', bars: [], href: '#/evaluation', link: 'Evaluation', icon: [], empty: false }])
+  assert.doesNotMatch(html, /bf-bars/)
+})
+
 // ═══ the DOM half: brief-strip.js ═══
 
 /** brief-strip.js in a vm with the pure views, a stub element and a fetch answering from `answers` (url -> body | Error | status). */
@@ -217,11 +264,12 @@ function strip(answers) {
 }
 const URLS = ['/api/score?days=30', '/api/time?days=30', '/api/tokens?days=30']
 
-test('BriefStrip: three empty cards at once, then a refresh reads the three 30 day answers and paints them', async () => {
+test('BriefStrip: three Loading cards at once, then a refresh reads the three 30 day answers and paints them', async () => {
   const { S, el, urls } = strip({ [URLS[0]]: SCORE, [URLS[1]]: TIME, [URLS[2]]: TOKENS })
   const s = S.create(el)
   assert.equal(el.attrs['aria-label'], 'At a glance')
   assert.equal((el.innerHTML.match(/class="bf-card bf-empty"/g) || []).length, 3)
+  assert.equal((el.innerHTML.match(/Loading…/g) || []).length, 3, 'no answer yet: never a claim that there is no data')
   await s.refresh()
   assert.deepEqual(urls, URLS)
   assert.match(el.innerHTML, /89%/)
@@ -240,6 +288,21 @@ test('BriefStrip: a failed read keeps the last numbers it had, as the full strip
   await s.refresh()
   assert.match(el.innerHTML, /89%/, 'the score stays')
   assert.match(el.innerHTML, /2 h/, 'the time stays')
+})
+
+test('BriefStrip: a read that fails before any answer says Could not be read for that card only', async () => {
+  const answers = { [URLS[0]]: new Error('offline'), [URLS[1]]: 500, [URLS[2]]: TOKENS }
+  const { S, el } = strip(answers)
+  const s = S.create(el)
+  await s.refresh()
+  assert.equal((el.innerHTML.match(/Could not be read/g) || []).length, 2, 'the score and the time')
+  assert.match(el.innerHTML, /\$12\.50/, 'the tokens answered')
+  assert.doesNotMatch(el.innerHTML, /Loading…/)
+  answers[URLS[0]] = SCORE
+  answers[URLS[1]] = TIME
+  await s.refresh()
+  assert.doesNotMatch(el.innerHTML, /Could not be read/, 'the next good read paints over the failure')
+  assert.match(el.innerHTML, /89%/)
 })
 
 test('BriefStrip: the same numbers again leave the cards alone (a focused link keeps its focus)', async () => {
@@ -286,4 +349,12 @@ test('brief.css: colour tokens only, the card and tile sizes from the design, on
   assert.match(css, /\.bf-tile \{[^}]*width: 38px; height: 38px;[^}]*border-radius: 10px;[^}]*border: 1px solid var\(--line-hi\);[^}]*background: var\(--surface-2\)/)
   assert.match(css, /\.bf-tile svg \{[^}]*width: 18px; height: 18px;[^}]*stroke-width: 1\.7/)
   assert.match(css, /@media \(max-width: 720px\) \{ \.bf-row \{ grid-template-columns: minmax\(0, 1fr\); \} \}/)
+})
+
+// Regression (final review, 2026-12-01): the row stacked against the WINDOW, so with the panel open (or a narrow
+// window beside it) the three cards squeezed into a column far narrower than 720 px. It stacks against its column.
+test('the brief row stacks to one column when its column is under 760 px, whatever the window', () => {
+  const css = read('brief.css')
+  assert.match(css, /@container \(width < 760px\) \{ \.bf-row \{ grid-template-columns: minmax\(0, 1fr\); \} \}/)
+  assert.match(read('pipeline.css'), /\.pl-main \{[^}]*container-type: inline-size/)
 })

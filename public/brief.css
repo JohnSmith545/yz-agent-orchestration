@@ -1,5 +1,8 @@
-/* The brief on the Agents page (brief-view.js): three cards in a row, one column under 720 px. */
+/* The brief on the Agents page (brief-view.js): three cards in a row, one column when its column (.pl-main, a size
+   container: pipeline.css) is under 760 px, so the open panel or a narrow window stacks them too; and always under
+   720 px of window, for phones. */
 .bf-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+@container (width < 760px) { .bf-row { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 720px) { .bf-row { grid-template-columns: minmax(0, 1fr); } }
 .bf-card { position: relative; display: flex; flex-direction: column; border-radius: var(--radius-card); border: 1px solid var(--line); background: var(--surface); overflow: hidden; }
 .bf-card.bf-empty .bf-value { color: var(--muted); }
@@ -10,7 +13,8 @@
 .bf-title { font-weight: 600; font-size: 14.5px; }
 .bf-sub { color: var(--muted); font: 12px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bf-value { font-size: 26px; font-weight: 600; letter-spacing: -.02em; }
-.bf-foot { border-top: 1px solid var(--line); padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+/* margin-top auto: a card with no bar strip (F1) keeps its foot line level with its neighbours' in the row */
+.bf-foot { margin-top: auto; border-top: 1px solid var(--line); padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
 .bf-bars { display: flex; align-items: flex-end; gap: 3px; height: 34px; }
 .bf-bars span { flex: 1; min-height: 2px; border-radius: 2px; background: var(--bar-lo); }
 .bf-bars span.on { background: var(--accent); }
