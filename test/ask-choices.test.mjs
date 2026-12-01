@@ -63,3 +63,16 @@ test('the store takes your own words as the answer to a yes/no ask, and refuses 
   assert.equal(n.answer, 'Neither: ask the team first')
   assert.throws(() => F.applyAnswer(f, 'n3', '   '), /answer must be yes, no, your own words or null/)
 })
+
+// regression: the store took the words, but the file check every save runs (validateFlow) still allowed only yes
+// or no, so writeFlow threw and the answer typed on the dashboard was never saved
+test('your own words to a yes/no ask are saved and read back, and the file check still refuses an empty answer', () => {
+  const f = structuredClone(DARK)
+  F.applyAnswer(f, 'n3', 'Neither: ask the team first')
+  assert.deepEqual(F.validateFlow(f), [])
+  F.writeFlow(f)
+  assert.equal(F.readFlow(f.id).nodes.find(n => n.id === 'n3').answer, 'Neither: ask the team first')
+  const blank = structuredClone(f)
+  blank.nodes.find(n => n.id === 'n3').answer = '  '
+  assert.match(F.validateFlow(blank).join('\n'), /node n3: answer must be yes, no, your own words or null/)
+})

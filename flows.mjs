@@ -166,8 +166,9 @@ export function validateFlow(flow) {
     }
     if (n.type === 'ask') {
       if (!ASK_KINDS.includes(n.kind)) problems.push(`${at} kind ${oneOf(ASK_KINDS)}`)
-      else if (n.answer != null && (n.kind === 'yesno' ? !['yes', 'no'].includes(n.answer) : !isText(n.answer))) {
-        problems.push(`${at} answer must be ${n.kind === 'yesno' ? 'yes, no' : 'non-empty text'} or null`)
+      // a yes/no ask also takes the user's own words (applyAnswer), so both kinds need only non-empty text here
+      else if (n.answer != null && !isText(n.answer)) {
+        problems.push(`${at} answer must be ${n.kind === 'yesno' ? 'yes, no, your own words' : 'non-empty text'} or null`)
       }
     }
     if (typeof n.id === 'string') seen.add(n.id)

@@ -40,14 +40,17 @@ test('flow answered records a chat answer: no longer waiting, marked as from the
   assert.deepEqual(F.derive(F.readFlow('q1')).waiting, ['n2'])
 })
 
-test('a text ask takes the answer as text; a yes/no ask refuses anything but yes or no', () => {
+// a yes/no ask also takes the user's own words, as it does on the dashboard (ask-choices.test.mjs)
+test('a text ask takes the answer as text; a yes/no ask takes yes, no or the user own words, never an empty one', () => {
   flowWithAsks('q2')
   assert.equal(run('answered', 'q2', 'n2', '--answer', 'Dark green').code, 0)
   assert.equal(ask('q2', 'n2').answer, 'Dark green')
-  const bad = run('answered', 'q2', 'n1', '--answer', 'maybe')
+  const bad = run('answered', 'q2', 'n1', '--answer', '   ')
   assert.equal(bad.code, 1)
-  assert.match(bad.out, /yes, no/)
+  assert.match(bad.out, /yes, no, your own words/)
   assert.equal(ask('q2', 'n1').answer, null)
+  assert.equal(run('answered', 'q2', 'n1', '--answer', 'Only after QA').code, 0)
+  assert.equal(ask('q2', 'n1').answer, 'Only after QA')
 })
 
 // an agent must never overwrite what the user chose on the dashboard
