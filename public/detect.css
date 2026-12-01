@@ -5,7 +5,7 @@
 
 /* z 60: over the rail (30), the alerts panel (45) and the Project menu's dialogs (50); the toasts (80) stay on top */
 .dt-veil { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: var(--overlay); padding: 16px; }
-.dt-dialog { width: min(440px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); }
+.dt-dialog { width: min(440px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: var(--radius-card); border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); }
 .dt-dialog h2 { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
 .dt-dialog label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
 .dt-dialog input, .dt-dialog select { font: inherit; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; min-width: 0; }
@@ -17,7 +17,7 @@
 /* ─── The orchestration cards (orch-cards.js): a row that wraps, one column on a phone ────────────────────── */
 
 .oc-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-bottom: 16px; }
-.oc-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); }
+.oc-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: var(--radius-card); border: 1px solid var(--line); background: var(--surface); }
 .oc-card.current { border-color: var(--line-strong); }
 .oc-card.offline { opacity: .6; }
 .oc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -40,7 +40,7 @@
 
 /* z 70: over the Project menu (46), so a menu row's card is not hidden by the menu; the toasts (80) stay on top.
    pointer-events none: it never takes a click meant for the row under it */
-.pu-card { position: fixed; z-index: 70; width: 260px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); font-size: 12.5px; pointer-events: none; }
+.pu-card { position: fixed; z-index: 70; width: 260px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: var(--radius-card); border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); font-size: 12.5px; pointer-events: none; }
 .pu-title { font-weight: 600; font-size: 13.5px; overflow-wrap: anywhere; }
 .pu-who { display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
 .pu-who span { color: var(--muted); font: 11.5px var(--mono); }

@@ -6,7 +6,7 @@
 //
 //   Work      Home, Flows, Tickets, Generators            what you hand out and follow
 //   Agents    Agents, Subagents, Orchestration bank, Routing   who does the work and how it is shared out
-//   Quality   QA, Lessons, Learn                          checking the work and learning from it
+//   Quality   QA, Lessons, Learn, Evaluation              checking the work and learning from it
 //   History   Timeline, Flow archive, Glossary            what happened, and the words for it
 //   (bottom)  Settings, with Ask, Alerts, Spend, Phone on and Theme around it (drawn by the shell, not here)
 //

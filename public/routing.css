@@ -49,7 +49,7 @@
 .rt-kind.rt-k-no-code { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
 .rt-kind.rt-k-needs-a-person { background: color-mix(in srgb, var(--bad) 13%, transparent); color: var(--bad); }
 .rt-kind.rt-k-unsure { background: transparent; color: var(--faint); border: 1px dashed var(--line-strong); }
-.rt-dup { margin-left: 6px; font-size: 11px; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+.rt-dup { margin-left: 6px; font-size: 11px; color: var(--accent-text); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
 .fx-stat.rt-k-code, .fx-stat.rt-k-no-code, .fx-stat.rt-k-needs-a-person, .fx-stat.rt-k-unsure { background: var(--surface); border: 1px solid var(--line-strong); }
 .fx-stat.rt-k-no-code b { color: var(--warn); }
 .fx-stat.rt-k-needs-a-person b { color: var(--bad); }

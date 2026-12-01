@@ -17,7 +17,7 @@
 /* pills: board state and review mark */
 .fx-pill { display: inline-block; font-size: 12px; font-weight: 550; padding: 1px 8px; border-radius: 999px; white-space: nowrap;
   background: var(--surface-3); color: var(--ink-2); }
-.st-started { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.st-started { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-text); }
 .st-finished, .st-delivered { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
 .st-accepted { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
 .st-rejected { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
@@ -27,11 +27,11 @@
 .rv-not-codebase { background: transparent; color: var(--faint); border: 1px dashed var(--line-strong); }
 .fx-stat.st-accepted b, .fx-stat.rv-reviewed b { color: var(--ok); }
 .fx-stat.rv-needs-review b { color: var(--warn); }
-.fx-stat.st-started b { color: var(--accent); }
+.fx-stat.st-started b { color: var(--accent-text); }
 .fx-stat[class*="st-"], .fx-stat[class*="rv-"] { background: var(--surface); border: 1px solid var(--line-strong); }
 .fx-verdict { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .fx-verdict.v-now { color: var(--ok); font-weight: 600; }
-.fx-verdict.v-check { color: var(--accent); }
+.fx-verdict.v-check { color: var(--accent-text); }
 .fx-verdict.v-docfix { color: var(--warn); }
 .fx-verdict.v-notyet { color: var(--bad); }
 .fx-tag { font-size: 11px; color: var(--faint); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
@@ -58,7 +58,7 @@
 .fx-dd summary::after { content: ""; position: absolute; right: 10px; top: 50%; width: 6px; height: 6px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-70%) rotate(45deg); }
 .fx-dd[open] summary::after { transform: translateY(-30%) rotate(-135deg); }
 .fx-dd summary.on { border-color: var(--accent); color: var(--ink); }
-.fx-dd summary b { background: var(--accent); color: var(--accent-ink); border-radius: 999px; font-size: 11px; padding: 0 6px; margin-left: 2px; }
+.fx-dd summary b { background: var(--accent-fill); color: var(--accent-ink); border-radius: 999px; font-size: 11px; padding: 0 6px; margin-left: 2px; }
 .fx-dd-menu { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; min-width: 230px; max-height: 340px; overflow-y: auto;
   background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); box-shadow: var(--shadow); padding: 6px; }
 .fx-dd-menu label.check { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; padding: 6px 8px; border-radius: 5px; color: var(--ink-2); }

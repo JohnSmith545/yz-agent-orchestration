@@ -1,9 +1,9 @@
-// Pipeline tokens on the Agents page, the DOM half: a block under Pipeline time with five tiles (Tokens used,
+// Pipeline tokens on the Evaluation page, the DOM half: a block under Pipeline time with five tiles (Tokens used,
 // Estimated cost, Per finished job, Cache share, The dashboard's own runs), the bars per day in tokens or dollars
 // with their list, the by model table, the by agent table and a How it is counted disclosure. The words and HTML come
 // from token-view.js (pure); the numbers from GET /api/tokens (token-routes.mjs).
 //
-//   TokenStrip.create(el)  -> { refresh() }   agents-page.js calls refresh() whenever it re-reads the pipeline
+//   TokenStrip.create(el)  -> { refresh() }   evaluation-page.js calls refresh() on open, on its timer and on Refresh
 //
 // Rules it keeps:
 // - ONE window switch drives all three blocks: the score strip's (score-strip.js). This block reads

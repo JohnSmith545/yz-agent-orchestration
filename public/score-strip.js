@@ -1,9 +1,9 @@
-// The pipeline scorecard on the Agents page, the DOM half: a compact strip above the diagram with five tiles
-// (Precision, Recall, F-score, Accuracy, Correctness), a window switch (7 days | 30 days | All), an F1 | F4 switch
-// on the F-score tile, and a How it is counted disclosure. The words and the HTML come from score-view.js (pure);
-// the numbers come from GET /api/score (score-routes.mjs).
+// The pipeline scorecard on the Evaluation page, the DOM half: a compact strip with five tiles (Precision, Recall,
+// F-score, Accuracy, Correctness), a window switch (7 days | 30 days | All), an F1 | F4 switch on the F-score tile,
+// and a How it is counted disclosure. The words and the HTML come from score-view.js (pure); the numbers come from
+// GET /api/score (score-routes.mjs). The Agents page shows only a brief of it (brief-strip.js).
 //
-//   ScoreStrip.create(el)  -> { refresh() }   agents-page.js calls refresh() whenever it re-reads the pipeline
+//   ScoreStrip.create(el)  -> { refresh() }   evaluation-page.js calls refresh() on open, on its timer and on Refresh
 //
 // Rules it keeps:
 // - The markup is built ONCE; a refresh only sets text (textContent) and swaps the disclosure's inner HTML when it
@@ -13,8 +13,9 @@
 // - Collapsed, the strip is one line with the five numbers, so it never pushes the diagram down.
 // - A failed load keeps the last numbers and says so in one line; the newest request always wins.
 // - A flow link opens that flow on the Flows page (FlowsView.gotoFlow, as the other pages do).
-// - The panel's Log counts over this strip's window: ScoreStrip.windowNow() says which, and a change sends a
-//   bubbling `score-window` event; See these in the log sends `pipeline-log` { filter } (pipeline-panel.js).
+// - The Agents page panel's Log counts over this strip's window: ScoreStrip.windowNow() says which (the saved window
+//   while no strip exists yet), and a change sends a bubbling `score-window` event; See these in the log sends
+//   `pipeline-log` { filter }, which evaluation-page.js takes to that panel (pipeline-panel.js).
 ;(() => {
   const KEYS = Object.freeze({ window: 'agents.scoreWindow', beta: 'agents.scoreBeta', collapsed: 'agents.scoreCollapsed' })
   const store = {
@@ -32,8 +33,12 @@
     },
   }
 
-  /** The window the strip counts over now ('7' | '30' | 'all'), for the panel's Log; null before a strip exists. */
-  let windowNow = () => null
+  /**
+   * The window the strip counts over now ('7' | '30' | 'all'), for the panel's Log. Before a strip exists (the strip
+   * lives on the Evaluation page, and the Agents page can be read first) it is the window saved in this browser, the
+   * one a new strip starts on, so the Log never falls back to a bare 30 days the user did not pick.
+   */
+  let windowNow = () => window.ScoreView?.windowOf(store.get(KEYS.window)) ?? null
 
   function create(el) {
     const V = window.ScoreView

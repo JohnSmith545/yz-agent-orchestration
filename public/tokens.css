@@ -1,4 +1,4 @@
-/* Pipeline tokens under Pipeline time on the Agents page (token-strip.js, token-view.js). The head, the tiles and the
+/* Pipeline tokens under Pipeline time on the Evaluation page (token-strip.js, token-view.js). The head, the tiles and the
    disclosures are the score's own classes (score.css psc-), the two panels, the bars and the tables Pipeline time's
    (time.css ptm-), so the three rows of tiles line up exactly and read as one system; this file adds only what the
    other two have no use for: the tokens or dollars switch in the panel head, the building note, the subagents line

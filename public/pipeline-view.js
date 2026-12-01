@@ -7,14 +7,17 @@
 //                                         draws a saved orchestration with this view, and that is a picture
 //     update({ graph, tickets, agents })  draws or patches: the boxes and arrows are built ONCE per graph and
 //                                         after that only moved and refilled, so a refresh never flickers and
-//                                         never loses focus; a new width (ResizeObserver) lays out again
+//                                         never loses focus; a new width (ResizeObserver) lays out again, and a
+//                                         canvas still wider than the box shrinks to fit it (pipeline-fit.js), so
+//                                         the box never scrolls sideways
 //     setPath({ nodes, edges, next } | null)  one ticket's route (flow-route.js highlight): what it has done
 //                                         and where it is in the accent colour, `next` (the steps still ahead)
 //                                         as a dashed accent outline, the rest dimmed
 //     setNode(id | null)                  the box whose details show below
-//   PipelineView.nodeInner(node, opts)    PURE: the inside of one box (its name, a red mark for pushes
-//                                         outside QA, +N, the chips, and the green pill of the subagents running
-//                                         under it, agent-window-view.js pillHtml), for the tests
+//   PipelineView.nodeInner(node, opts)    PURE: the inside of one box (its role icon tile, its name, a red mark
+//                                         for pushes outside QA, +N, the chips, and the green pill of the
+//                                         subagents running under it, agent-window-view.js pillHtml), for the tests
+//   PipelineView.labelSvg(label)          PURE: one edge label as SVG text; one that says failed is marked is-bad
 //
 // A click on a chip is onChip(ticketId) (the page opens its explanation on Flows); a click anywhere else on
 // a box is onNode(nodeId). Each box's name is a button, so Tab and Enter reach every node. The Human task box (role
@@ -26,8 +29,33 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
   const cls = s => String(s ?? '').replace(/[^A-Za-z0-9_-]/g, '')
 
-  /** Pure: one box's inside. `list` is the tickets standing on it, `pushes` its pushes outside QA today. */
-  function nodeInner(node, { list = [], labels = {}, pushes = 0, running = 0, counts, outputs } = {}) {
+  // One small icon per box role, in a tile at the start of its head (the approved redesign). Paths are the rail's own.
+  const ROLE_ICON = {
+    request: '<path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/>',
+    coordinator: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/>',
+    planner: '<path d="M5 5a2 2 0 0 1 2-2h12v14H7a2 2 0 0 0-2 2Z"/><path d="M9 7.5h6M9 11h4"/>',
+    producer: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V11"/><path d="M8.5 13.5h7"/>',
+    qa: '<circle cx="12" cy="12" r="8.5"/><path d="m8.4 12.3 2.5 2.5 4.8-5.2"/>',
+    security: '<path d="M12 3 4.5 6v5.5c0 4.5 3.2 8.3 7.5 9.5 4.3-1.2 7.5-5 7.5-9.5V6Z"/>',
+    human: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/>',
+    senior: '<path d="m12 3 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9Z"/>',
+    chat: '<path d="M12 3.5a8.5 8.5 0 0 0-7.4 12.7L3.5 20.5l4.3-1.1A8.5 8.5 0 1 0 12 3.5Z"/>',
+    push: '<path d="M12 20V5"/><path d="m6 11 6-6 6 6"/>',
+    outcome: '<path d="M3.5 4.5h17v4h-17Z"/><path d="M5 8.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V8.5"/>',
+    step: '<circle cx="12" cy="12" r="3"/>',
+  }
+  /** The role's tile; a role not in the table gets `step`. Own keys only: the bank page draws saved orchestrations
+      with this view, and a role like `constructor` must never pull Object.prototype into the markup. */
+  const tile = role => `<span class="pl-node-tile" aria-hidden="true"><svg viewBox="0 0 24 24">${Object.hasOwn(ROLE_ICON, role) ? ROLE_ICON[role] : ROLE_ICON.step}</svg></span>`
+  // a head's opening tag: esc keeps every > out of its aria-label, so the tag ends at its first >
+  const HEAD = /^<button type="button" class="pl-node-head"[^>]*>/
+
+  /** Pure: one box's inside, with its role tile put first in the head. The tile goes in HERE, after the inside is
+      drawn, so the Human task and Output boxes (pipeline-human.js, pipeline-output.js draw their own) get it too. */
+  const nodeInner = (node, opts) => inside(node, opts).replace(HEAD, h => h + tile(node.role))
+
+  /** One box's inside, before its tile. `list` is the tickets standing on it, `pushes` its pushes outside QA today. */
+  function inside(node, { list = [], labels = {}, pushes = 0, running = 0, counts, outputs } = {}) {
     if (node.role === 'human' && window.PipelineHuman) return window.PipelineHuman.inner(node, { list, labels, counts })
     if (node.role === 'outcome' && window.PipelineOutput && outputs !== undefined) return window.PipelineOutput.inner(node, { list, labels, outputs })
     const T = window.PipelineTickets
@@ -45,11 +73,16 @@
 
   function labelSvg(l) {
     const rot = l.rotate ? ` transform="rotate(${l.rotate} ${l.x} ${l.y})"` : ''
-    return `<text class="pl-elabel" x="${l.x}" y="${l.y}" text-anchor="${l.anchor}"${rot} data-edges="${l.edges.join(' ')}">${esc(l.text)}</text>`
+    // a label that says failed is drawn in the bad colour (pipeline.css .is-bad), as in the design; colour only
+    const bad = l.text === 'failed' ? ' is-bad' : ''
+    return `<text class="pl-elabel${bad}" x="${l.x}" y="${l.y}" text-anchor="${l.anchor}"${rot} data-edges="${l.edges.join(' ')}">${esc(l.text)}</text>`
   }
 
   function create(box, { onNode = () => {}, onChip = () => {}, humanReview = false } = {}) {
-    const st = { sig: '', graph: null, rows: 0, width: 0, canvas: null, svg: null, nodes: new Map(), edges: new Map(), labels: null, labelsHtml: '', inner: new Map(), path: null, node: null, data: null }
+    const st = { sig: '', graph: null, rows: 0, width: 0, lay: null, canvas: null, svg: null, nodes: new Map(), edges: new Map(), labels: null, labelsHtml: '', inner: new Map(), path: null, node: null, data: null }
+    // the canvas can grow after a draw: the Human review box (human-review.js fit) sets the canvas height to hold
+    // itself whenever its rows change, with no draw, so the box height follows the canvas (size)
+    const grown = 'ResizeObserver' in window ? new ResizeObserver(() => size()) : null
 
     box.addEventListener('click', e => {
       const chip = e.target.closest('[data-ticket]')
@@ -73,15 +106,40 @@
       st.edges = new Map([...box.querySelectorAll('.pl-edge')].map(el => [Number(el.dataset.edge), el]))
       st.inner = new Map()
       st.width = 0
+      st.lay = null
+      grown?.disconnect()
+      grown?.observe(st.canvas)
+    }
+
+    /** The box's own padding and border, sideways and top plus bottom (the bank page's card has both, the Agents
+        page's box neither). The fit uses the width inside them, and the box height adds them back, because
+        styles.css sizes every box border-box: without them the bottom of a padded card's diagram is cut off. */
+    function frame() {
+      const cs = window.getComputedStyle?.(box)
+      const px = k => parseFloat(cs?.[k]) || 0
+      return { x: px('paddingLeft') + px('paddingRight'), y: px('paddingTop') + px('paddingBottom') + px('borderTopWidth') + px('borderBottomWidth') }
+    }
+
+    /** Fit the box, never scroll it (pipeline-fit.js): shrink a canvas wider than the box, centre a narrower one, and
+        give the box the scaled height. The canvas height is read back, not taken from the layout: the Human review
+        box sits UNDER the layout and grows the canvas to hold it, so this height includes it and never clips it.
+        A CSS transform keeps clicks on the right box (the click handler reads e.target, never offsets). */
+    function size() {
+      if (!st.canvas || !st.lay) return
+      const f = window.PipelineFit.fit(st.lay.width, parseFloat(st.canvas.style.height) || st.lay.height, st.width)
+      st.canvas.style.transform = f.scale < 1 ? `scale(${f.scale})` : ''
+      st.canvas.style.marginLeft = `${f.left}px`
+      box.style.height = `${f.height + frame().y}px`
     }
 
     /** Lay out at the box's width and move everything into place; nothing is rebuilt. */
     function draw(force) {
       if (!st.graph || !st.canvas) return
-      const width = box.clientWidth
+      const width = Math.max(0, box.clientWidth - frame().x)
       if (!width || (!force && width === st.width)) return
       st.width = width
       const lay = window.PipelineLayout.layout(st.graph, { width, rows: st.rows })
+      st.lay = lay
       st.canvas.style.width = `${lay.width}px`
       st.canvas.style.height = `${lay.height}px`
       st.canvas.dataset.dir = lay.dir
@@ -104,6 +162,7 @@
         st.labelsHtml = html
       }
       if (humanReview) window.HumanReview?.place(st.canvas, lay) // the Human review box under the diagram (human-review.js): not a node, no arrow
+      size() // after the Human review box: the canvas height it set is part of the box height
       paint()
     }
 
@@ -186,5 +245,5 @@
     }
   }
 
-  window.PipelineView = { create, nodeInner, signature }
+  window.PipelineView = { create, nodeInner, signature, labelSvg }
 })()

@@ -278,8 +278,11 @@ test('the block is on the page, in npm run check, under the score, and driven by
   assert.match(html, /<link rel="stylesheet" href="time.css">/)
   const check = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).checkList
   for (const f of ['public/time-view.js', 'public/time-strip.js']) assert.ok(check.includes(`node --check ${f}`), f)
-  const page = read('agents-page.js')
-  assert.ok(page.indexOf('id="plScore"') < page.indexOf('id="plTime"'), 'directly under the score')
+  // on the Evaluation page since Task 5 of the redesign (the Agents page keeps a brief, brief-strip.js)
+  const page = read('evaluation-page.js')
+  assert.ok(page.indexOf('id="evScore"') > 0 && page.indexOf('id="evScore"') < page.indexOf('id="evTime"'), 'directly under the score')
+  assert.match(page, /TimeStrip\?\.create\(section\.querySelector\('#evTime'\)\)/)
+  assert.doesNotMatch(read('agents-page.js'), /id="plTime"|TimeStrip/, 'not on the Agents page any more')
   const strip = read('time-strip.js')
   assert.match(strip, /score-window/)
   assert.match(strip, /ScoreStrip\??\.windowNow/)

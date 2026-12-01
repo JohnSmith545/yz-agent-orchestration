@@ -29,6 +29,7 @@ function load() {
     HumanReview: { place: (canvas, lay) => placed.push(lay) },
     addEventListener() {},
   }
+  vm.runInNewContext(fs.readFileSync(path.join(PUBLIC, 'pipeline-fit.js'), 'utf8'), { window }) // draw() fits the box with it
   vm.runInNewContext(fs.readFileSync(path.join(PUBLIC, 'pipeline-view.js'), 'utf8'), { window })
   const box = { ...el(), clientWidth: 900 }
   return { V: window.PipelineView, box, placed }

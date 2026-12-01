@@ -215,7 +215,8 @@ test('the route script loads before every page that draws a route, and npm run c
 
 test('flow-route.css: the current step in the accent, done neutral filled, upcoming outlined, green and red only for QA', () => {
   const css = read('flow-route.css')
-  assert.match(css, /\.rt-s\.s-current[^{]*\{[^}]*var\(--accent\)/)
+  // the 2026-11-28 redesign fills the current step with --accent-fill: the accent shade that carries white text in light mode (5.3:1)
+  assert.match(css, /\.rt-s\.s-current[^{]*\{[^}]*var\(--accent-fill\)/)
   assert.match(css, /\.rt-s\.s-done[^{]*\{[^}]*background:\s*var\(--surface-3\)/)
   assert.match(css, /\.rt-s\.s-upcoming[^{]*\{[^}]*border:\s*1px solid var\(--line-strong\)/)
   const colours = [...css.matchAll(/var\(--(ok|bad)\)/g)].length
