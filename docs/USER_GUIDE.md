@@ -238,7 +238,9 @@ Two tools that write for you, picked with the two pills at the top of the page (
   else), then **What's next**. Pick **Daily** (the last working day until now; on a Monday that starts on Friday) or
   **This week** (the last seven days, in your weekly template with Name, Project and the dates). It reads your commits
   on every branch, the pull requests merged into dev, your branches not merged yet, the SAVED ticket list (its date is
-  shown, so refresh it on Tickets when it is old) and the flows. **Copy** copies the stand-up exactly as shown.
+  shown, so refresh it on Tickets when it is old) and the flows. **Copy** copies the stand-up exactly as shown. When
+  the last working day itself had no work (work this morning does not count), Daily starts on the latest earlier day
+  that had some (up to 14 days back), and after Generate its Covers line names the quiet day.
 - Each view starts empty every day and keeps today's stand-up across a reload. Every stand-up is kept in the **Date
   archive** under the box: days by month, **Go to a day** to jump to one, and **Ticket** (type `FLA-886`) to see every
   day a ticket came up, with the lines about it. The files are on your machine, one per day, in `data/standup/`.

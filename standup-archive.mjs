@@ -3,8 +3,9 @@
 //
 //   data/standup/<YYYY-MM-DD>.json   { runs: [entry, …] }   every run made that day, newest first, at most 20
 //   data/standup/index.json          { days: { "<YYYY-MM-DD>": { runs: [{ id, mode, ok, at, cost, first, window: { from, to } }], tickets: [ids] } } }
-//   entry = { id, at, day, mode, ms, output, ok, error, cancelled, cost, window: { from, to, label, heading },
+//   entry = { id, at, day, mode, ms, output, ok, error, cancelled, cost, window: { from, to, label, heading, fallback? },
 //             read: { line, left }, tickets: [{ id, title, link }] }
+//   `fallback: { from }` is there only on a daily stand-up whose last working day was quiet: it names that day.
 //
 // Its own folder: the prompt generator's log (script-log.mjs) is never mixed with it.
 //
@@ -69,7 +70,10 @@ export function entryOf(r = {}) {
     error: typeof r.error === 'string' && r.error ? r.error.slice(0, 1_000) : null,
     cancelled: r.cancelled === true,
     cost: typeof r.cost === 'number' && Number.isFinite(r.cost) ? r.cost : null,
-    window: { from: str(w.from, 40), to: str(w.to, 40), label: str(w.label, 200), heading: str(w.heading, 200) },
+    window: {
+      from: str(w.from, 40), to: str(w.to, 40), label: str(w.label, 200), heading: str(w.heading, 200),
+      ...(isObject(w.fallback) && str(w.fallback.from, 40) ? { fallback: { from: str(w.fallback.from, 40) } } : {}),
+    },
     read: { line: str(read.line, 500), left: str(read.left, 500) },
     tickets: (Array.isArray(r.tickets) ? r.tickets : []).filter(t => isObject(t) && ticketId(t.id)).slice(0, ARCHIVE_LIMITS.ticketsMax)
       .map(t => ({ id: ticketId(t.id), title: str(t.title, 300), link: str(t.link, 500) })),

@@ -172,3 +172,13 @@ test('listDays: each run in brief carries the window it covers, and an older ind
   fs.writeFileSync(file, JSON.stringify(old))
   assert.ok(A.listDays()[0].runs[0].window, 'rebuilt from the day file')
 })
+
+test('a fallback stand-up keeps the quiet day it fell back from in its window; a plain one has none, and a bad one is dropped', () => {
+  const fell = A.appendRun(entry({ window: { from: 'a', to: 'b', label: 'Covers Thu 19 Nov to now (nothing on Tue 24 Nov)', heading: 'Stand up, Thu 19 Nov', fallback: { from: 'Tue 24 Nov', extra: 'x' } } }))
+  const plain = A.appendRun(entry())
+  const bad = A.appendRun(entry({ window: { from: 'a', to: 'b', label: 'l', heading: 'h', fallback: 'Tue 24 Nov' } }))
+  const runs = A.readDay('2026-11-25')
+  assert.deepEqual(runs.find(r => r.id === fell.id).window.fallback, { from: 'Tue 24 Nov' }, 'only the agreed field')
+  assert.equal('fallback' in runs.find(r => r.id === plain.id).window, false)
+  assert.equal('fallback' in runs.find(r => r.id === bad.id).window, false)
+})
