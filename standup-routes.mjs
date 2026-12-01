@@ -3,7 +3,7 @@
 //   POST /api/standup/generate   { mode: "daily" | "week" }: gather the facts (standup-facts.mjs), then ONE model run
 //       (script.mjs, the same clean run as the prompt generator, with the stand-up turn), streamed back as NDJSON,
 //       exactly like POST /api/script/generate, one JSON object per line:
-//         { "type": "facts", "mode", "window": { from, to, label, heading }, "read": "Read: …", "left": "Left out: …" | "",
+//         { "type": "facts", "mode", "window": { from, to, label, heading, fallback? }, "read": "Read: …", "left": "Left out: …" | "",
 //           "counts": { commits, merges, unmerged, tickets, flows, waiting }, "ticketListAt", "skipped": [{ title, why }] }
 //             FIRST, once the facts are in, before any delta
 //         { "type": "delta", "text": "..." }                                    as each text delta arrives
@@ -25,6 +25,10 @@
 // - The run's id is written into the end line and the archive, AFTER the response ends and never able to fail it, as
 //   script-routes.mjs does. A browser that goes away cancels the run, which kills the child.
 // - The window comes from the injected clock (`now`), so "daily" on a Monday covers Friday in the tests too.
+// - A daily stand-up whose last working day had no work (no commits, merges or flows ON that day: work this morning
+//   does not count) covers the latest earlier day that had some, up to 14 days back, until now; the facts line and
+//   the archive carry that wider window, with `fallback: { from }` naming the quiet day. Weekly never looks back, and
+//   a failed look-back never fails the run.
 // - Its busy flag is its own: a stand-up and a prompt can be written at the same time, but never two stand-ups.
 
 import { originAllowed } from './local-origin.mjs'
@@ -33,7 +37,7 @@ import { leftLine, readLine, factsText } from './standup-text.mjs'
 import { ARCHIVE_DIR, ARCHIVE_LIMITS, isDay, listDays, newRunId, readDay, ticketHistory, ticketId, ticketsMentioned, todayRuns } from './standup-archive.mjs'
 import { DEFAULT_TICKET_URL, ticketLink } from './standup-facts.mjs'
 import { systemPrompt } from './standup-prompt.mjs'
-import { MODES, standupWindow } from './standup-window.mjs'
+import { MODES, hasWork, lastDayOnly, latestWork, lookBackWindow, standupWindow } from './standup-window.mjs'
 
 const GENERATE = '/api/standup/generate'
 const LOG = '/api/standup/log'
@@ -78,7 +82,7 @@ const decode = s => {
   }
 }
 
-const windowPart = w => ({ from: w.from, to: w.to, label: w.label, heading: w.heading })
+const windowPart = w => ({ from: w.from, to: w.to, label: w.label, heading: w.heading, ...(w.fallback ? { fallback: w.fallback } : {}) })
 
 /**
  * `route(req, res, url)` answers the two paths and resolves true, or false for anything else. `facts(window)` gathers
@@ -92,6 +96,23 @@ export function makeStandupRoute({
   prefixes = () => [], linkOf = id => ticketLink(DEFAULT_TICKET_URL, id),
 }) {
   let busy = false
+
+  /**
+   * A quiet last working day: look back LOOK_BACK_DAYS before it for the latest work, then read the facts again from
+   * 00:00 of that day until now, so at most two more `facts` calls. Nothing found, or a read that throws, keeps the
+   * original window and facts: the fallback never fails a run.
+   */
+  async function fallBack(window, f, at) {
+    try {
+      const back = lookBackWindow(window)
+      const latest = latestWork(await facts(back), back)
+      if (!latest) return { window, f }
+      const wider = standupWindow('daily', at, { fromDay: latest })
+      return { window: wider, f: await facts(wider) }
+    } catch {
+      return { window, f }
+    }
+  }
 
   async function generateRoute(req, res) {
     if (req.headers.origin && !originAllowed(req.headers.origin, port)) return json(res, 403, { error: 'Cross-origin request refused.' })
@@ -121,7 +142,7 @@ export function makeStandupRoute({
     })
 
     const at = now()
-    const window = standupWindow(mode, at)
+    let window = standupWindow(mode, at)
     let f
     try {
       f = await facts(window)
@@ -130,6 +151,8 @@ export function makeStandupRoute({
       write({ type: 'error', error: NO_FACTS })
       return end()
     }
+    // quiet is decided on the last working day ITSELF: one commit this morning must not hide a quiet day
+    if (mode === 'daily' && !hasWork(f, lastDayOnly(window))) ({ window, f } = await fallBack(window, f, at))
     const read = { line: readLine(f), left: leftLine(f) }
     write({
       type: 'facts', mode, window: windowPart(window), read: read.line, left: read.left, ticketListAt: f.ticketListAt, skipped: f.skipped,

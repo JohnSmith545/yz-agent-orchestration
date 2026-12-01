@@ -1,9 +1,9 @@
-// Pipeline time on the Agents page, the DOM half: a block under the Pipeline score with five tiles (Finished, Per
+// Pipeline time on the Evaluation page, the DOM half: a block under the Pipeline score with five tiles (Finished, Per
 // day, Per hour, Time per job, Waiting on you), the stage bar with its table, the bars per day with their list,
 // the per agent table and a How it is counted disclosure, plus a Minutes | Hours | Days | Auto switch. The words and
 // HTML come from time-view.js (pure); the numbers from GET /api/time (time-routes.mjs).
 //
-//   TimeStrip.create(el)  -> { refresh() }   agents-page.js calls refresh() whenever it re-reads the pipeline
+//   TimeStrip.create(el)  -> { refresh() }   evaluation-page.js calls refresh() on open, on its timer and on Refresh
 //
 // Rules it keeps:
 // - ONE window switch drives both blocks: the score strip's (score-strip.js). This block reads ScoreStrip.windowNow()

@@ -14,7 +14,7 @@
 .ln-note { margin: 0; font-size: 12.5px; color: var(--muted); }
 .ln-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .ln-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
-.ln-tag { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.ln-tag { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .ln-tag-you { background: var(--surface-2); color: var(--ink-2); }
 .ln-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 2px; }
 .ln-status { margin: 0; font-size: 13px; color: var(--ok); }
@@ -38,7 +38,7 @@
 .ln-why dt { color: var(--muted); }
 .ln-why dd { margin: 0; color: var(--ink-2); overflow-wrap: anywhere; }
 .ln-flows { display: block; color: var(--muted); }
-.ln-flow { color: var(--accent); }
+.ln-flow { color: var(--accent-text); }
 .ln-form { display: grid; gap: 6px; font-size: 13px; color: var(--ink-2); }
 .ln-form .set-input { width: 100%; box-sizing: border-box; font-family: inherit; resize: vertical; }
 .ln-done { margin: 0; font-size: 13px; color: var(--muted); }

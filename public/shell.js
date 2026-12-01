@@ -5,7 +5,7 @@
 //
 // Routes: #/ Flows (the landing page: every request is a flow), #/flows (the same page, so old links
 // keep working), #/home Home, #/qa[/<flow id>], #/generators[?tool=standup], #/tickets, #/timeline, #/agents, #/subagents,
-// #/glossary, #/settings, #/archive (the flow archive), #/learn, #/agent/<id>[/<sub>]. Old links redirect (#/factory → #/tickets,
+// #/glossary, #/settings, #/archive (the flow archive), #/learn, #/evaluation, #/agent/<id>[/<sub>]. Old links redirect (#/factory → #/tickets,
 // #/flow → #/timeline, #/script and #/brainstorming → #/generators, a query kept) and anything unknown goes to the landing page.
 // A page route may carry a query, `#/flows?flow=dark-mode&at=hand`, handed to the page as params.query (an
 // object of strings): a link that opens a page in a given state (archive-page.js, flows-page.js, human-review.js).
@@ -19,6 +19,7 @@
   VIEWS.push('lessons') // the Lessons page (quality-lessons-page.js): #/lessons[?area=tests|edit=<candidate>]
   VIEWS.push('routing') // the Routing page (routing-page.js): #/routing, #/routing?flow=<id>
   VIEWS.push('learn') // Learn (learn-page.js): #/learn[?run=<id>], retrospectives and a verdict on every rule change
+  VIEWS.push('evaluation') // Evaluation (evaluation-page.js): #/evaluation, how far the numbers can be trusted and the full pipeline score, time and tokens
   // Their rail links, by group and by name (rail-groups.js decides the rest; a new page adds its link the same way).
   // The bank: three stacked layers (saved ways of working), after Subagents.
   window.RailGroups?.add('agents', { view: 'bank', href: '#/bank', label: 'Orchestration bank', icon: '<path d="m12 3.5 8.5 4.25L12 12 3.5 7.75Z"/><path d="m3.5 12 8.5 4.25L20.5 12"/><path d="m3.5 16.25 8.5 4.25 8.5-4.25"/>' }, { after: 'subagents' })
@@ -28,6 +29,8 @@
   window.RailGroups?.add('quality', { view: 'lessons', href: '#/lessons', label: 'Lessons', icon: '<path d="M3 5.5c3-1.2 6-1 9 1 3-2 6-2.2 9-1V19c-3-1.2-6-1-9 1-3-2-6-2.2-9-1Z"/><path d="M12 6.5V20"/><path d="m14.8 12.2 1.7 1.7 3-3.4"/>' }, { after: 'qa' })
   // Learn: a light bulb (an idea, from what the work taught), after Lessons.
   window.RailGroups?.add('quality', { view: 'learn', href: '#/learn', label: 'Learn', icon: '<path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2v.5h5V16c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3Z"/>' }, { after: 'lessons' })
+  // Evaluation: a lab flask (measuring how well the pipeline works), after Learn (the user, 2026-11-28: "an icon of a lab potion").
+  window.RailGroups?.add('quality', { view: 'evaluation', href: '#/evaluation', label: 'Evaluation', icon: '<path d="M10 3h4"/><path d="M10.5 3v5.4a6.6 6.6 0 1 0 3 0V3"/><path d="M6.2 14.5h11.6"/><path d="M10.2 17.6h.01"/><path d="M13.4 16.8h.01"/>' }, { after: 'learn' })
   const OLD = { factory: 'tickets', flow: 'timeline' }
   const route = (view, params = {}, redirect = null) => ({ view, params, redirect })
   const decode = s => {
@@ -167,6 +170,7 @@
   Object.assign(TITLE, { lessons: 'Lessons' }), Object.assign(SECTION, { lessons: 'lessonsView' }), Object.assign(PAGE, { lessons: 'QualityLessons' })
   Object.assign(TITLE, { routing: 'Routing' }), Object.assign(SECTION, { routing: 'routingView' }), Object.assign(PAGE, { routing: 'RoutingPage' })
   Object.assign(TITLE, { learn: 'Learn' }), Object.assign(SECTION, { learn: 'learnView' }), Object.assign(PAGE, { learn: 'LearnPage' })
+  Object.assign(TITLE, { evaluation: 'Evaluation' }), Object.assign(SECTION, { evaluation: 'evaluationView' }), Object.assign(PAGE, { evaluation: 'EvaluationPage' })
 
   // ─── icons: 24-unit boxes drawn at 20 px, 1.75 stroke (shell.css); the pages' own are in rail-groups.js ───
   const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`

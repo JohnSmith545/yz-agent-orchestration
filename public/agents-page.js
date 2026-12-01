@@ -2,10 +2,10 @@
 // Output, drawn from /api/pipeline's graph (pipeline-layout.js, pipeline-view.js), every ticket as a chip on
 // the node it stands at now, a details pane below (pipeline-details.js: the clicked agent's card from
 // agent-cards.js, Progress report and all), and a pull-out panel on the right (pipeline-panel.js) whose
-// Tickets and Outputs lists select a ticket and light its path through the diagram. Above the diagram, the
-// pipeline score (score-strip.js), read again with every pipeline read, and under it Pipeline time (time-strip.js).
-// At the top, above the score, the Alerts line while any alert stands (predict-alerts.js: Show them opens its rows, as
-// does #/agents?alerts). Right over the diagram, one line while finished outputs wait for the user's sign-off (completed-view.js: Show them
+// Tickets and Outputs lists select a ticket and light its path through the diagram. Above the diagram, the brief
+// (brief-strip.js): F1 score, time per job and tokens over 30 days, read again with every pipeline read; the full
+// numbers are on the Evaluation page (evaluation-page.js). At the top, above the brief, the Alerts line while any
+// alert stands (predict-alerts.js: Show them opens its rows, as does #/agents?alerts). Right over the diagram, one line while finished outputs wait for the user's sign-off (completed-view.js: Show them
 // opens the Output list in the panel); marking one completed re-reads the pipeline at once (`outputs:change`).
 //
 // shell.js calls AgentsPage.open/close; app.js hands every /api/status load to AgentsPage.update(data)
@@ -31,9 +31,7 @@
   let view = null
   let panel = null
   let details = null
-  let score = null
-  let time = null
-  let tokens = null
+  let brief = null
   let pipeline = null
   let failure = null
   let status = null // the last /api/status data
@@ -70,9 +68,8 @@
     <div class="pl-prs" id="plPrs" data-prl hidden></div>
     <div class="pl-page">
       <div class="pl-main">
-        <div class="psc" id="plScore"></div>
-        <div class="psc ptm" id="plTime"></div>
-        <div class="psc ptk" id="plTokens"></div>
+        <section class="oc-row" id="plOrchs" aria-label="Orchestrations on this machine" hidden></section>
+        <section class="bf-row" id="plBrief"></section>
         <div class="pl-outputs" id="plOutputs" data-cv-line hidden></div>
         <div class="pl-wrap" id="plDiagram"></div>
         <div class="pl-details" id="plDetails"></div>
@@ -85,12 +82,10 @@
     panel = window.PipelinePanel.create(section.querySelector('#plPanel'), { page: box, onSelect: pickTicket })
     // the agents' settings window (agent-window.js) holds the rules editor now; closing it clears the address
     window.AgentWindow?.attach({ data: () => ({ graph: pipeline?.graph || null, status }), onClose: closedAgent })
-    // the scorecard above the diagram (score-strip.js): read again with every pipeline read
-    score = window.ScoreStrip?.create(section.querySelector('#plScore')) || null
-    // Pipeline time under it (time-strip.js): the score's window switch drives both, read at the same cadence
-    time = window.TimeStrip?.create(section.querySelector('#plTime')) || null
-    // Pipeline tokens under that (token-strip.js), on the same switch and cadence
-    tokens = window.TokenStrip?.create(section.querySelector('#plTokens')) || null
+    // every orchestration on this machine, side by side (orch-cards.js, fed by detect-watch.js)
+    window.OrchCards?.create(section.querySelector('#plOrchs'))
+    // the brief above the diagram (brief-strip.js): F1, time per job and tokens; the full numbers are on Evaluation
+    brief = window.BriefStrip?.create(section.querySelector('#plBrief')) || null
     // the line over the diagram (completed-view.js fills it), and a sign-off re-reads the pipeline: the flow leaves it
     window.CompletedView?.paint(section)
     window.PredictAlerts?.paint(section) // the Alerts line at the top of the page (predict-alerts.js)
@@ -165,9 +160,7 @@
     if (loading) return void (again ||= fresh)
     loading = true
     window.AgentRules?.load() // the saved specifications and rules, at the same cadence
-    score?.refresh()
-    time?.refresh()
-    tokens?.refresh()
+    brief?.refresh()
     try {
       const r = await fetch('/api/pipeline')
       if (!r.ok) throw new Error(await r.text())
@@ -247,6 +240,10 @@
     view.setPath(ticket ? window.FlowRoute.highlight(graph, ticket.progress) : null)
     view.setNode(selNode)
     panel.update(pipeline, selTicket, steps)
+    // the selected ticket as a stepper (flow-stepper.js), in the panel body under its head and above the list: the panel
+    // only ever swaps its list and chips, so the stepper keeps that spot, and it hides with the body when the panel
+    // closes (inert, aria-hidden)
+    window.FlowStepper?.paint(document.getElementById('plPanelBody'), ticket)
     renderDetails(window.PipelineTickets.byNode(tickets), window.PipelineTickets.labelsOf(graph))
     window.AgentWindow?.refresh()
   }

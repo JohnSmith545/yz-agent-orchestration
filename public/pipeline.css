@@ -1,22 +1,33 @@
 /* The Agents page (#/agents): the orchestration diagram (pipeline-view.js), its details pane
    (pipeline-details.js) and the pull-out panel (pipeline-panel.js). Minimal on purpose: neutral boxes with a
-   hairline, generous room, and colour only for meaning: green passed, red failed, and ONE accent for the
-   selected ticket's path. Every colour is a styles.css token, so light and dark both follow. */
+   hairline, generous room, and colour only for meaning: green passed (and a green dot on a busy agent box), red
+   failed (a failed edge label too), and ONE accent for the selected ticket's path and the selected box, which also
+   gets a soft accent ring. Every colour is a styles.css token, so light and dark both follow. */
 
 #agentsView { --pl-panel-w: 320px; --pl-edge: color-mix(in srgb, var(--muted) 55%, var(--line-strong)); }
 
 .pl-page { position: relative; }
-.pl-main { min-width: 0; }
+/* The main column is a size container, so the brief row over the diagram (brief.css) stacks against the column it
+   has, not against the window: the open panel narrows it without the window changing. Containment only, no size. */
+.pl-main { min-width: 0; container-type: inline-size; }
 
 /* ─── the diagram ──────────────────────────────────────────────────────────── */
 
-/* It fits the width it is given (pipeline-layout.js); only five producers side by side on a phone are wider,
-   and then this box scrolls, never the page. */
-.pl-wrap { width: 100%; overflow-x: auto; overflow-y: hidden; padding: 4px 0 8px; }
-.pl-canvas { position: relative; margin: 0 auto; }
+/* It fits the width it is given (pipeline-layout.js), and when even that is wider than the box the canvas shrinks
+   to fit (pipeline-fit.js): the box never scrolls. The canvas scales from its top left corner, and draw() sets the
+   box height to the scaled height so the details under it never overlap. Clip, not just hidden: the browser counts
+   the canvas at its UNSCALED size for scrolling, so a hidden box could still be scrolled (scrollIntoView from the
+   Human review link did, and hid the top of the diagram); hidden stays as the fallback where clip is not known.
+   The padding is the spacing the diagram always had; draw() adds it to the box height (pipeline-view.js frame). */
+.pl-wrap { width: 100%; overflow: hidden; overflow: clip; position: relative; padding: 4px 0 8px; }
+.pl-canvas { position: relative; transform-origin: 0 0; }
 .pl-svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
 
+/* The lines and their arrow heads share --pl-edge, so a line never reads fainter than its own head. Only the rework
+   loops (pipeline-layout.js edge kinds: main, skip, rework) take the redesign's quieter lineDim, and the selected
+   path (below) lifts every line to the accent. */
 .pl-line { fill: none; stroke: var(--pl-edge); stroke-width: 1.5; transition: stroke .15s ease, opacity .15s ease; }
+.k-rework .pl-line { stroke: var(--line-dim); }
 .pl-head { fill: var(--pl-edge); stroke: none; transition: fill .15s ease; }
 .pl-edge { transition: opacity .15s ease; }
 .k-skip .pl-line { stroke-dasharray: 5 4; }
@@ -25,16 +36,36 @@
   paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round;
   transition: fill .15s ease, opacity .15s ease;
 }
+/* a label that says failed (pipeline-view.js labelSvg marks it) is in the bad colour, as in the design; on the
+   selected path .pl-elabel.on, further down, still turns it to the accent */
+.pl-elabel.is-bad { fill: var(--bad); }
 
+/* The approved redesign's box: the 12 px radius and a role icon tile at the start of the head. Only the look
+   changes: every size and place is still pipeline-layout.js's (HEAD_H 36, CHIP_H 24), and the 22 px tile sits
+   inside the 36 px head. The selected box is in the accent with a soft accent ring. */
 .pl-node {
   position: absolute; display: flex; flex-direction: column;
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
-  overflow: hidden; cursor: pointer;
-  transition: border-color .15s ease, opacity .15s ease;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  overflow: hidden; cursor: pointer; container-type: inline-size;
+  transition: border-color .15s ease, opacity .15s ease, box-shadow .15s ease;
 }
 .pl-node.n-start, .pl-node.n-step, .pl-node.n-end { background: var(--surface-2); }
-.pl-node:hover { border-color: var(--line-strong); }
-.pl-node.sel { border-color: var(--ink-2); }
+.pl-node:hover { border-color: var(--line-hi); }
+.pl-node.sel { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+/* the icon tile (pipeline-view.js ROLE_ICON): cardHi on a card box; on a step box, already cardHi, it takes the
+   card colour instead, as its chips do, so it never melts into the box */
+.pl-node-tile {
+  flex: none; width: 22px; height: 22px; display: grid; place-items: center;
+  border-radius: 7px; border: 1px solid var(--line-hi); background: var(--surface-2); color: var(--ink);
+}
+.pl-node.n-start .pl-node-tile, .pl-node.n-step .pl-node-tile, .pl-node.n-end .pl-node-tile { background: var(--surface); }
+.pl-node-tile svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* The names come first: the tile and its gap cost 29 px of the head, and a box narrower than 124 px inside (the 75 px
+   of Human task, the longest fixed name, plus the tile, gap and 20 px of padding) would cut a name to an ellipsis.
+   There each box (its own size container, above) drops the tile: a diagram about 1180 to 1340 px wide gives boxes
+   about 106 px wide and no tiles, one about 1600 px wide or more shows them all, and a phone shows them on every box
+   but the producers that share a row. */
+@container (width < 124px) { .pl-node-tile { display: none; } }
 
 .pl-node-head {
   flex: none; display: flex; align-items: center; gap: 7px; width: 100%; height: 36px; padding: 0 10px;
@@ -46,12 +77,15 @@
 /* pushed outside QA today: the one red mark a node can carry */
 .pl-mark, .pl-push-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--bad); }
 .pl-more { flex: none; color: var(--muted); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+/* the design's working dot: a small green dot at the end of a busy agent box's head (pipeline-view.js toggles busy on
+   a box with tickets on it). Inside the 36 px head, so the box keeps every size and place. */
+.pl-node.n-agent.busy .pl-node-head::after { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
 
 /* One chip per line (20 px + a 4 px gap: pipeline-layout.js CHIP_H), the title cut to fit. */
 .pl-chips { display: flex; flex-direction: column; gap: 4px; padding: 0 6px 6px; min-width: 0; }
 .pl-chip {
   display: block; width: 100%; height: 20px; padding: 0 7px;
-  border: 1px solid var(--line); border-radius: 4px; background: var(--surface-2); color: var(--ink-2);
+  border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: var(--ink-2);
   font-size: 12px; line-height: 18px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .pl-node.n-start .pl-chip, .pl-node.n-step .pl-chip, .pl-node.n-end .pl-chip { background: var(--surface); }
@@ -73,9 +107,10 @@
 .pl-canvas.has-path .pl-edge:not(.on) { opacity: .35; }
 .pl-canvas.has-path .pl-elabel:not(.on) { opacity: .45; }
 .pl-node.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.pl-node.on.sel { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px var(--accent-soft); } /* on the path AND selected: both */
 .pl-edge.on .pl-line { stroke: var(--accent); stroke-width: 2.25; }
 .pl-edge.on .pl-head { fill: var(--accent); }
-.pl-elabel.on { fill: var(--accent); }
+.pl-elabel.on { fill: var(--accent-text); }
 /* the selected flow's steps still ahead (flow-route.js highlight `next`): a dashed accent outline, never filled */
 .pl-canvas.has-path .pl-node.next { opacity: 1; }
 .pl-node.next { border: 1px dashed var(--accent); }
@@ -100,7 +135,7 @@
 .pl-rows { list-style: none; margin: 0; padding: 0; }
 .pl-row {
   display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 100%; padding: 8px 10px;
-  border: 0; border-radius: var(--radius); background: none; text-align: left; font-size: 13px; line-height: 1.4;
+  border: 0; border-radius: 10px; background: none; text-align: left; font-size: 13px; line-height: 1.4;
 }
 .pl-row:hover { background: var(--surface-2); }
 .pl-row[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
@@ -166,3 +201,33 @@ body.drawer-open .pl-panel { right: var(--drawer-w); }
 @media (prefers-reduced-motion: reduce) {
   .pl-panel, .pl-node, .pl-edge, .pl-line, .pl-head, .pl-elabel { transition: none; }
 }
+
+/* ─── the selected ticket as a stepper (flow-stepper.js), under the panel head and above the list ─── */
+.fs-box { flex: none; display: flex; flex-direction: column; gap: 8px; margin: 12px 12px 2px; }
+.fs-head { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--radius-card); border: 1px solid var(--line-hi); background: var(--surface-2); }
+/* the icon tile at the design size; its fill is the card colour because the head it sits on is already cardHi */
+.fs-tile { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line-hi); background: var(--surface); color: var(--ink); }
+.fs-tile svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.fs-words { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fs-words b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fs-words span { color: var(--muted); font: 11.5px var(--mono); }
+.fs-steps { list-style: none; margin: 0; padding: 6px 12px; border-radius: var(--radius-card); border: 1px solid var(--line); background: var(--surface); }
+.fs-step { position: relative; display: flex; align-items: center; gap: 12px; min-height: 40px; }
+.fs-line { position: absolute; left: 9px; top: 29px; height: 22px; border-left: 1px solid var(--line-dim); }
+.fs-name { flex: 1; font-weight: 500; }
+.fs-step.s-upcoming .fs-name, .fs-step.s-skipped .fs-name { color: var(--muted); }
+.fs-note { font: 11.5px var(--mono); color: var(--muted); }
+.fs-done { width: 19px; height: 19px; border-radius: 50%; background: var(--ink); display: grid; place-items: center; flex: none; }
+.fs-done svg { width: 11px; height: 11px; fill: none; stroke: var(--surface); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.fs-spin, .fs-wait, .fs-stop { width: 19px; height: 19px; flex: none; fill: none; }
+.fs-spin circle { stroke: var(--line-dim); stroke-width: 1.6; }
+.fs-spin path { stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; }
+.fs-spin { animation: fs-turn 1s linear infinite; }
+@keyframes fs-turn { to { transform: rotate(360deg); } }
+.fs-wait circle { stroke: var(--muted); stroke-width: 1.4; stroke-dasharray: 2.6 2.6; }
+.fs-skip { opacity: .5; }
+/* a step that has stopped stands still: a full ring, warn when blocked, bad when failed (no spin, it is not in progress) */
+.fs-stop circle { stroke-width: 1.8; }
+.fs-stop.fs-blocked circle { stroke: var(--warn); }
+.fs-stop.fs-failed circle { stroke: var(--bad); }
+@media (prefers-reduced-motion: reduce) { .fs-spin { animation: none; } }

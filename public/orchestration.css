@@ -37,7 +37,7 @@
 .ox-more { position: absolute; top: -3px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); border: 1.5px solid var(--surface); }
 
 .ox-where { font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--surface-3); color: var(--ink-2); cursor: default; }
-.ox-where.lv-dev { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.ox-where.lv-dev { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-text); }
 .ox-where.lv-stage { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
 .ox-where.lv-prod { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
 
@@ -67,8 +67,8 @@
 /* notifier */
 .nt-bell { position: relative; border: 1px solid var(--line-strong); background: var(--surface); width: 34px; height: 30px; padding: 0; display: grid; place-items: center; color: var(--muted); }
 .nt-bell svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.nt-bell.on { color: var(--accent); }
-.nt-count { position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--bad); color: #fff;
+.nt-bell.on { color: var(--accent-text); }
+.nt-count { position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--bad); color: var(--accent-ink);
   font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; }
 .nt-stack { position: fixed; right: 16px; bottom: 16px; z-index: 80; display: grid; gap: 8px; width: min(380px, calc(100vw - 32px)); }
 .nt-toast { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; padding: 10px 12px; border-radius: var(--radius);

@@ -334,3 +334,39 @@ test('a bad or empty ticket id clears the last results before it says what an id
   assert.match(src, /if \(!id\) return closePanel\(\), \(note\.textContent = 'A ticket id looks like FLA-886\.'\)/)
   assert.match(src, /function closePanel\(\) \{\s*panel\.hidden = true\s*panel\.replaceChildren\(\)\s*list\.hidden = false/)
 })
+
+// ═══ the fallback: a quiet last working day uses the latest earlier day with work ═══
+
+const FELL = { from: new Date(2026, 10, 19).toISOString(), to: new Date(2026, 10, 25, 10, 2).toISOString(), label: 'Covers Thu 19 Nov to now (nothing on Tue 24 Nov)', heading: 'Stand up, Thu 19 Nov', fallback: { from: 'Tue 24 Nov' } }
+
+test('regression: after a fallback run the Covers line says what the run covered, the same day the Made line names', () => {
+  let s = S.reduce(S.initial(), todayEv({ runs: [], today: { ...TODAY, daily: null } }))
+  assert.equal(S.view(s).covers, 'Covers Tue 24 Nov to now', 'before any run: the plain window from GET /log')
+  s = S.reduce(s, { type: 'start', mode: 'daily', at: new Date(2026, 10, 25, 10, 2).toISOString() })
+  assert.equal(S.view(s).covers, 'Covers Tue 24 Nov to now', 'while the facts are read: still the plain window')
+  s = S.reduce(s, { type: 'facts', run: s.run, read: 'Read: 1 commit', left: '', window: FELL })
+  assert.equal(S.view(s).covers, FELL.label, 'the facts line s window wins')
+  s = S.reduce(s, { type: 'delta', run: s.run, text: 'Stand up, Thu 19 Nov' })
+  s = S.reduce(s, { type: 'end', run: s.run, ok: true, runId: 's-fell' })
+  const v = S.view(s)
+  assert.equal(v.covers, FELL.label)
+  assert.equal(v.made, 'Daily · Made Wed 25 Nov 10:02 · Covers Thu 19 Nov')
+})
+
+test('after a reload a fallback stand-up of today keeps its own Covers line; the other view keeps the plain one', () => {
+  const run = { ...RUN, output: 'Stand up, Thu 19 Nov', window: FELL }
+  let s = S.reduce(S.initial(), todayEv({ runs: [run] }))
+  assert.equal(S.view(s).covers, FELL.label)
+  s = S.reduce(s, { type: 'mode', mode: 'week' })
+  assert.equal(S.view(s).covers, 'Covers Thu 19 Nov to Wed 25 Nov')
+})
+
+test('a shown stand-up whose window has no label keeps the plain Covers line', () => {
+  let s = S.reduce(S.initial(), todayEv())
+  s = S.reduce(s, { type: 'show', run: { ...RUN, id: 's-old', window: { from: RUN.window.from, to: RUN.window.to } } })
+  assert.equal(S.view(s).covers, 'Covers Tue 24 Nov to now')
+})
+
+test('the help says Daily falls back to the latest earlier day with work when the last working day was quiet', () => {
+  assert.match(read('standup-page.js'), /<b>Daily<\/b> covers the last working day until now\. When that day had no work, it starts on the latest earlier day that had some, up to 14 days back\./)
+})

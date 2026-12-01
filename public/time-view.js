@@ -1,4 +1,4 @@
-// Pipeline time on the Agents page, the PURE half: durations and rates in the unit the user picked, the five tiles,
+// Pipeline time on the Evaluation page, the PURE half: durations and rates in the unit the user picked, the five tiles,
 // the line shown when the block is collapsed, the stage bar and its table, the per day bars and their text list, the
 // per agent table, the How it is counted HTML and the block's fixed skeleton. No DOM, no fetch, no storage
 // (time-strip.js does those), so test/time-view.test.mjs runs it in a vm with a bare window. `stats` is /api/time's
