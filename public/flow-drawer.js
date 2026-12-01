@@ -29,7 +29,7 @@
   /** `word` as a <dfn> when the glossary has it, else plain escaped text (agent-written values never become terms). */
   const term = word => (TERMS.includes(word) ? `<dfn data-term="${word}" tabindex="0">${word}</dfn>` : esc(word))
 
-  /** How long an answer may sit unsent (the relay's 30 s wait plus a turn of up to 90 s) before a retry is offered. */
+  /** How long an answer may sit unsent (the relay's 5 s wait plus a turn of up to 90 s) before a retry is offered. */
   const STALE_MS = 2 * 60_000
   /**
    * An answered ask's delivery: `sent`, `failed` (deliveryError), `sending`

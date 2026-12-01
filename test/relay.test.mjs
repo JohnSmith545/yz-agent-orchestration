@@ -11,7 +11,7 @@ import path from 'node:path'
 
 process.env.FACTORY_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'relay-test-'))
 const F = await import('../flows.mjs')
-const { makeRelay, buildPrompt, relayArgs, requestText, RESTARTED, claudeRun } = await import('../relay.mjs')
+const { makeRelay, buildPrompt, relayArgs, requestText, RESTARTED, claudeRun, DEFAULT_DELAY_MS } = await import('../relay.mjs')
 const { readSpend } = await import('../spend.mjs')
 after(() => fs.rmSync(F.DATA_DIR, { recursive: true, force: true }))
 
@@ -649,4 +649,9 @@ test('server.mjs gives the relay its presence check: a live session (not a close
   const src = fs.readFileSync(new URL('../server.mjs', import.meta.url), 'utf8')
   assert.match(src, /makeRelay\(\{ run: claudeRun, present: agentHasSession \}\)/)
   assert.match(src, /async function agentHasSession\(agent\) \{[\s\S]{0,400}!s\.pinned[\s\S]{0,200}labelOf\(s\.name\)/)
+})
+
+// an answer sat 30 s before its relay turn even started, so an agent checked and said it never arrived
+test('answers wait only 5 s for more answers to the same agent before they go', () => {
+  assert.equal(DEFAULT_DELAY_MS, 5_000)
 })

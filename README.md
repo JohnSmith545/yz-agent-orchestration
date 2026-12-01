@@ -102,7 +102,7 @@ turns, billed to your Claude account like any other session:
   and a few cents for a short follow-up; a chat forked from your own session
   costs about $7 for its first message.
 - **The answer relay**: each answer pushed to an agent, and each **Request test steps**, is a short turn,
-  roughly $0.30 (several for one agent within 30 seconds go as one).
+  roughly $0.30 (several for one agent within 5 seconds go as one).
 - **Explain**: a selection the glossary does not know is one small turn, about a cent.
 - **Learning words**: a flow's marked words the glossary does not know yet, up to 12 in one small turn,
   a fraction of a cent; at most 200 words a day.
@@ -570,7 +570,7 @@ file per flow in `data/flows/`, written with the `flow` commands below. Top to b
   **pending** until the agent picks up again.
 - **Answers are pushed** to the agent that asked: a short headless turn (`factory.relayModel`, default
   `claude-sonnet-5-5`, allowed only ListAgents and SendMessage) sends that agent the flow, the question and
-  your answer. Answers to the same agent within 30 seconds go as one message. The node then shows **sent**,
+  your answer. Answers to the same agent within 5 seconds go as one message. The node then shows **sent**,
   or **not delivered · retry** when the agent is not running or its name does not resolve. Until then it
   shows **sending…**, and **not sent yet · retry** if it is still unsent after two minutes; an answer the
   dashboard was restarted before sending is marked not delivered, never re-sent on its own. A status you set
@@ -1541,7 +1541,7 @@ flow answered <flow> <node> --answer yes|no|"<text>" --note "<the user's words>"
 The ask then leaves Human review, the flow's story says "Answered in the chat", and the chart and drawer show
 "answered in chat" where a delivery state would be. The relay never sends it back, since the agent already has the
 answer. Only an OPEN ask can be recorded this way: an answer you gave on the dashboard is never overwritten, and
-answering or reopening it on the dashboard replaces the chat record. A session with no open asks gets no note.
+answering or reopening it on the dashboard replaces the chat record. The note also lists the answers you gave on the dashboard whose message has not reached the session yet (or failed to), with the answer itself, so a session that checks before the relay message lands acts on it instead of saying it never came. A session with neither gets no note.
 
 ```json
 {

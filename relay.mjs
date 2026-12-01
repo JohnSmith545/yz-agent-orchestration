@@ -71,7 +71,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const FACTORY_CLI = path.join(HERE, 'tools', 'factory.mjs').replace(/\\/g, '/')
 const RUN_TIMEOUT_MS = 90_000
 const ERROR_CAP = 300
-const DEFAULT_DELAY_MS = 30_000
+export const DEFAULT_DELAY_MS = 5_000 // how long answers for one agent wait for more before they go: short, an agent may be waiting
 /** How often agents with no session open are asked again. */
 const DEFAULT_WAIT_MS = 60_000
 /** The reason a delivery waits: the agent has no session open (see the header). */
@@ -555,7 +555,7 @@ export function makeRelay({ run, now = () => new Date().toISOString(), delayMs =
 
   /**
    * The startup sweep. The queue lives only in memory, so an answer queued
-   * (30 s debounce) or mid-turn when the server stopped would stay answered
+   * (5 s debounce) or mid-turn when the server stopped would stay answered
    * with neither sentAt nor deliveryError, and the agent would wait forever.
    * Each such ask is MARKED `not sent: the dashboard restarted`, never
    * re-sent: the turn may in fact have gone out before the stop, and a mark
