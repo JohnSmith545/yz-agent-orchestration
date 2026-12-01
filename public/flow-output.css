@@ -35,7 +35,7 @@
   border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   color: var(--c); background: color-mix(in srgb, var(--c) 13%, var(--surface)); }
 .st-who::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.st-c0 { --c: var(--accent); }
+.st-c0 { --c: var(--accent-text); }
 .st-c1 { --c: var(--t-heard); }
 .st-c2 { --c: var(--t-test); }
 .st-c3 { --c: var(--t-message); }
@@ -87,7 +87,7 @@
 .ts-pic .fl-shot { display: block; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; object-position: top;
   border: 0; border-radius: 0; cursor: zoom-in; }
 .ts-num { position: absolute; top: 8px; left: 8px; z-index: 1; display: grid; place-items: center; width: 24px; height: 24px;
-  border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 12.5px; font-weight: 600; }
+  border-radius: 50%; background: var(--accent-fill); color: var(--accent-ink); font-size: 12.5px; font-weight: 600; }
 /* no screenshot: a quiet placeholder, only its number (the step is said once, under it) */
 .ts-tile { width: 100%; height: 100%; background: var(--surface-2); }
 .ts-do { margin: 12px 14px 0; font-size: 14.5px; line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
@@ -126,7 +126,7 @@
 /* off: the neutral disabled look, never the accent faded */
 .sd-go:disabled { background: var(--surface-2); border-color: var(--line); color: var(--faint); opacity: 1; cursor: not-allowed; }
 .sd-pr { font-weight: 600; color: var(--ink); }
-a.sd-pr { color: var(--accent); }
+a.sd-pr { color: var(--accent-text); }
 .sd-checks { color: var(--muted); }
 .sd-checks.ck-passing { color: var(--ok); }
 .sd-checks.ck-failing { color: var(--bad); }

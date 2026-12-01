@@ -163,7 +163,10 @@ test('wired: one line in pipeline-view.js, the box tall when the screen has room
   assert.match(graph, /\{ id: 'human', kind: 'step', label: 'Human task', role: 'human' \}/)
   const css = read('human.css')
   assert.match(css, /\.hr-box \{ position: absolute;/)
-  assert.match(css, /border-left: 3px solid var\(--warn\)/)
+  // the approved redesign made the box a card (glow.test.mjs pins its look): its amber left edge is gone on purpose,
+  // and the amber dot before its name is what still says it waits on you
+  assert.doesNotMatch(css.match(/\.hr-box \{[^}]*\}/)[0], /var\(--warn\)/)
+  assert.match(css, /\.hr-dot \{[^}]*background: var\(--warn\)/)
   assert.match(css, /max-height: clamp\(340px, calc\(100vh - var\(--header-h\) - 56px\), 760px\)/, 'about five questions at 1440 by 900, the rows scroll inside')
   const html = read('index.html')
   assert.match(html, /<script src="human-review.js"><\/script>/)

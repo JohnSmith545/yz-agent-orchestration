@@ -19,7 +19,7 @@ body.drawer-open { padding-right: var(--drawer-w); }
   width: var(--rail-w);
   display: flex; flex-direction: column; gap: 4px;
   padding: 8px 0;
-  background: var(--bg);
+  background: var(--rail); /* a step apart from the page, as in the design (colour only: groups, links, order and sizes stay) */
   border-right: 1px solid var(--line);
   overflow: hidden;
 }
@@ -45,7 +45,7 @@ body.drawer-open { padding-right: var(--drawer-w); }
 .rail-group-head::before { content: ""; position: absolute; left: 14px; right: 14px; top: 50%; border-top: 1px solid var(--line); }
 .rail-group-label {
   position: absolute; left: 10px; top: 50%; margin: 0; padding: 0 6px; transform: translateY(-50%);
-  background: var(--bg); color: var(--faint); font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap;
+  background: var(--rail); color: var(--faint); font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap;
   opacity: 0; transition: opacity .15s ease; pointer-events: none;
 }
 #rail.open .rail-group-label, #rail:has(:focus-visible) .rail-group-label, .rail-pinned #rail .rail-group-label { opacity: 1; }
@@ -63,7 +63,7 @@ body.drawer-open { padding-right: var(--drawer-w); }
 .rail-item:hover { color: var(--ink); background: none; }
 .rail-item:hover .rail-icon { background: var(--surface-2); }
 .rail-item[aria-current="page"] { color: var(--ink); }
-.rail-item[aria-current="page"] .rail-icon { background: var(--surface-3); }
+.rail-item[aria-current="page"] .rail-icon { background: var(--accent-soft); } /* the redesign: an accent tint, sizes unchanged */
 .rail-item[aria-current="page"]::before {
   content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 2px; border-radius: 0 2px 2px 0; background: var(--accent);
 }
@@ -110,7 +110,7 @@ body.drawer-open { padding-right: var(--drawer-w); }
 }
 .rail-pin svg { width: 16px; height: 16px; }
 .rail-pin:hover { color: var(--ink); background: var(--surface-2); }
-.rail-pin[aria-pressed="true"] { color: var(--accent); }
+.rail-pin[aria-pressed="true"] { color: var(--accent-text); }
 #rail.open .rail-pin, #rail:has(:focus-visible) .rail-pin, .rail-pinned #rail .rail-pin { opacity: 1; pointer-events: auto; }
 .rail-pin:focus-visible { opacity: 1; } /* never an invisible focused control */
 
@@ -123,7 +123,7 @@ body.drawer-open { padding-right: var(--drawer-w); }
 #railAlerts .nt-bell svg { flex: none; box-sizing: content-box; padding: 6px; border-radius: var(--radius); transition: background-color .15s ease, transform .12s ease; }
 #railAlerts .nt-bell:hover { color: var(--ink); }
 #railAlerts .nt-bell:hover svg { background: var(--surface-2); }
-#railAlerts .nt-bell.on { color: var(--accent); }
+#railAlerts .nt-bell.on { color: var(--accent-text); }
 #railAlerts .nt-bell::after { content: "Alerts"; opacity: 0; transform: translateX(-4px); transition: opacity .15s ease, transform .15s ease; }
 #rail.open #railAlerts .nt-bell::after, #rail:has(:focus-visible) #railAlerts .nt-bell::after, .rail-pinned #rail #railAlerts .nt-bell::after { opacity: 1; transform: none; }
 #railAlerts .nt-count { top: 2px; left: 34px; right: auto; }
@@ -237,7 +237,7 @@ body.drawer-open { padding-right: var(--drawer-w); }
 /* Ask shows Independent's state (shell.js chatState): a breathing green dot while it works, a still amber one while it waits on you. */
 #railAsk .rail-icon::after {
   content: ""; position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%;
-  background: var(--ok); box-shadow: 0 0 0 2px var(--bg); opacity: 0; transition: opacity .15s ease;
+  background: var(--ok); box-shadow: 0 0 0 2px var(--rail); opacity: 0; transition: opacity .15s ease;
 }
 #railAsk.busy .rail-icon::after { opacity: 1; animation: breathe 1.6s ease-in-out infinite; }
 #railAsk.waiting .rail-icon::after { opacity: 1; background: var(--warn); }

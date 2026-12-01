@@ -87,7 +87,7 @@
   border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
   transition: color .25s ease, border-color .25s ease, background-color .25s ease;
 }
-.sc-letter.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.sc-letter.on { color: var(--accent-text); border-color: var(--accent); background: var(--accent-soft); }
 .sc-mute {
   display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0;
   border: 0; background: none; color: var(--muted);

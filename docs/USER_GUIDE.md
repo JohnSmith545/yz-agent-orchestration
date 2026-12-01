@@ -81,7 +81,7 @@ The rail on the left holds the pages, in four groups. A thin line marks where ea
 | --- | --- | --- |
 | **Work** | Home, Flows, Tickets, Generators | what you hand out and follow |
 | **Agents** | Agents, Subagents, Orchestration bank, Routing | who does the work, and how it is shared out |
-| **Quality** | QA, Lessons, Learn | checking the work, and learning from it |
+| **Quality** | QA, Lessons, Learn, Evaluation | checking the work, and learning from it |
 | **History** | Timeline, Flow archive, Glossary | what happened, and the words for it |
 
 At the foot, always in view: **Ask**, the **Alerts** bell, **Spend today**, **Phone on** (only while phone access
@@ -266,6 +266,12 @@ scroll wheel, and click a node for details.
 The orchestration as a pipeline diagram, from **Request** to **Output**: the coordinator, each producing
 agent, **QA** and **Push**, with every ticket as a chip on the step it stands at now. Click a step for its
 details below the diagram; for an agent that is its card, with its subagents and a **Progress report**.
+Above the diagram, three brief cards show the **F1 score**, the **Time per job** and the **Tokens** of the last 30
+days. Time per job and Tokens have a bar per day; the F1 score has none, as the scorecard is not counted per day.
+Each card links to **Evaluation**, where the full numbers are: **Pipeline time** and **Pipeline tokens** open it at
+that block. A card says **Loading…** until its numbers come and **Could not be read** when they could not be read
+(after a failed read it keeps the numbers it had). The dollar figure on Tokens is an estimate at API prices, so its
+line starts **est. cost**. When the window is narrow, or the side panel is open, the three cards stack.
 
 - **Human task** is you. It sits to the right of Agent 1, in the same row. Work with no code changes goes there
   (the dashed `no code changes` lane). A flow with by-hand steps waits there until you tick them all; anything else
@@ -279,6 +285,46 @@ details below the diagram; for an agent that is its card, with its subagents and
 an agent's card on Home, or a subagent row in its details card, for its **live view**: its activity as it happens, each
 edit as a diff, the uncommitted changes in its worktree, and **Draft report**, a Markdown summary of a time
 window built from the transcript and git (no model writes it).
+
+#### Human review
+
+Under the diagram, the **Human review** box lists everything that cannot go on without you, newest first. Its head
+says how many of each kind wait (for example **13 questions · 2 by hand · 60 tickets**), and the chips under it
+(**All**, **Questions**, **By hand**, **Blocked**, **Tickets**) show one kind at a time. It opens on Questions while
+there are any, and remembers your choice in this browser. The number on **Agents** in the rail and the page head's
+**N waiting on you** count questions and by-hand work only: what keeps an agent waiting. Clicking the pill opens
+the box.
+
+- **Question**: an agent asked something. Answer it right in the box with Yes and No (or type an answer).
+- **By hand**: work only you can do (CI/CD, cloud setup, a console setting), with how many steps are done.
+- **Blocked**: a flow its agent marked blocked.
+- **Ticket**: a ticket marked no code yet or not codebase work that no flow covers yet. **Ask for steps** starts a
+  flow for it and asks the agent to write the steps for you (one message, about $0.30); they then show under
+  By hand.
+
+Each row says which agent waits, for how long, and why in one line. Click a title to open it at the right place:
+the question in its flow, the by-hand steps, or the ticket, which lands at the top of the screen. The address
+then names the flow, so a reload opens it again. When nothing waits on you the box says so in one line. With many
+rows it scrolls inside itself.
+
+### Evaluation
+
+The **Evaluation** page (in the **Quality** group of the rail, after Learn) says how well the pipeline works, and how
+far its numbers can be trusted yet. Top to bottom:
+
+- **Outputs still needed**: a score from a handful of outputs is a guess. The big number is how many more judged
+  outputs it takes before every score is within the margin of error you pick (**±5**, **±10** or **±15** points, at
+  95% confidence; the choice is remembered in this browser). The sentence under it says how long that takes at the
+  current pace (the outputs judged in the last 30 days). One row per score (**Right first time**, **Recall**,
+  **Precision**, **Accuracy**) shows what it has, what it needs, and a check once it has enough. If the pace could
+  not be read, the sentence says so and the card tries again in a minute; after one good read it keeps that pace.
+- **Pipeline score**: the whole pipeline scored the way a machine-learning model is, in five tiles: **Precision**,
+  **Recall**, **F-score** (F1 or F4), **Accuracy** and **Correctness**. Its **7 days | 30 days | All** switch sets
+  the blocks under it too, and **How it is counted** opens the counts behind the tiles.
+- **Pipeline time** and **Pipeline tokens**, below.
+
+Every part is read again when the page opens, every minute while it shows, and on **Refresh**. The brief cards on the
+Agents page link here.
 
 #### Pipeline time
 
@@ -339,27 +385,6 @@ prices come from.
 
 **Prices change.** The built-in prices were read from Anthropic's public pricing page on 2026-11-25. To keep them
 current, or to add a model, set `tokens.prices` in `config.json` (see the README) and restart the dashboard.
-
-#### Human review
-
-Under the diagram, the **Human review** box lists everything that cannot go on without you, newest first. Its head
-says how many of each kind wait (for example **13 questions · 2 by hand · 60 tickets**), and the chips under it
-(**All**, **Questions**, **By hand**, **Blocked**, **Tickets**) show one kind at a time. It opens on Questions while
-there are any, and remembers your choice in this browser. The number on **Agents** in the rail and the page head's
-**N waiting on you** count questions and by-hand work only: what keeps an agent waiting. Clicking the pill opens
-the box.
-
-- **Question**: an agent asked something. Answer it right in the box with Yes and No (or type an answer).
-- **By hand**: work only you can do (CI/CD, cloud setup, a console setting), with how many steps are done.
-- **Blocked**: a flow its agent marked blocked.
-- **Ticket**: a ticket marked no code yet or not codebase work that no flow covers yet. **Ask for steps** starts a
-  flow for it and asks the agent to write the steps for you (one message, about $0.30); they then show under
-  By hand.
-
-Each row says which agent waits, for how long, and why in one line. Click a title to open it at the right place:
-the question in its flow, the by-hand steps, or the ticket, which lands at the top of the screen. The address
-then names the flow, so a reload opens it again. When nothing waits on you the box says so in one line. With many
-rows it scrolls inside itself.
 
 ### Subagents
 
@@ -714,7 +739,7 @@ These four help the agents get work right the first time.
   most seen first, each with why it was picked.
 - **The self-check.** Before an agent hands its work to QA, it answers a short checklist made of the house rules and
   those lessons, and says what is missing for any it could not tick. QA reads the answers and tests the claims. An
-  opened flow shows the checklist with its ticks. The **Correctness** tile on the Agents page scorecard shows how often
+  opened flow shows the checklist with its ticks. The **Correctness** tile on the Evaluation page scorecard shows how often
   work with a self-check was right the first time, against work without one (it says *Too few to trust* until there
   are 5 of each). To make the self-check a rule, set `"pipeline": { "requireSelfCheck": true }`: QA then refuses to
   start testing code that has none.
@@ -735,7 +760,7 @@ already record.
 
 - **What a flow cost.** Open a flow: its Output tab has a **Cost** block with its tokens and about what they cost at
   your configured prices (`Tokens so far` while it is open). The ? at the top of the flow says how it is counted.
-  On the Agents page, Pipeline tokens says how much of the period is on flows and how much is not on any flow.
+  On the Evaluation page, Pipeline tokens says how much of the period is on flows and how much is not on any flow.
 - **Estimates.** When a flow starts, the dashboard works out how long it will take and what it will cost from the
   most similar flows that finished before it: `about 1 h 10 min and $40, based on 5 similar flows`, with the range
   from the fastest to the slowest. With fewer than 3 similar flows it says **No estimate yet: too few similar

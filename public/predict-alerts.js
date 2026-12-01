@@ -1,6 +1,6 @@
 // Predict and warn's alerts on the page, the DOM half (the words and HTML are predict-view.js):
 //
-//   the Agents page   one line at the TOP of the page, above Pipeline score, while any alert stands (`3 alerts`, what
+//   the Agents page   one line at the TOP of the page, above the brief cards, while any alert stands (`3 alerts`, what
 //                     kinds, Show them, a ?), its rows folded under it: Open the flow, Copy handover request, Snooze
 //                     for a week, Dismiss for today; one agent holding many flows is one row with Dismiss all for
 //                     today and its flows folded under it (an open fold stays open across the redraws)

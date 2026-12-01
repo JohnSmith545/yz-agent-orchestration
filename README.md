@@ -65,12 +65,14 @@ script itself because the list grew past what a Windows command line can hold.
   table with code review marks, and every worktree.
 - **Timeline**: what each agent did on each task as a zoomable flowchart, built
   from the transcripts and git.
-- **Agents**: the orchestration as a pipeline diagram, from request to outcome, under a
-  pipeline score (precision, recall, F-score, accuracy and correctness) and Pipeline time (tickets finished per
-  day and per hour, time per job, where the time goes) and Pipeline tokens (what the sessions spent in tokens and
-  what that would cost at API prices), with
+- **Agents**: the orchestration as a pipeline diagram, from request to outcome, under three brief cards (F1 score,
+  time per job and tokens over the last 30 days, each linking to its part of Evaluation), with
   a live view of one agent (its feed, its edits as diffs, its uncommitted changes)
   and a draft progress report.
+- **Evaluation**: how many more judged outputs each score needs before it can be trusted, then the full pipeline
+  score (precision, recall, F-score, accuracy and correctness), Pipeline time (tickets finished per day and per
+  hour, time per job, where the time goes) and Pipeline tokens (what the sessions spent in tokens and what that
+  would cost at API prices).
 - **Subagents**: every subagent the sessions started, live or ended: what each one is working on, how it
   went, its pull request and its final report, with builders apart from quick lookups.
 - **The Ask drawer**: a chat with a Claude Code session ("Independent") that can
@@ -170,7 +172,7 @@ rail adds up what these turns cost.
 ## Configuration
 
 The pages sit in a rail on the left, in four groups: **Work** (Home, Flows, Tickets, Generators), **Agents**
-(Agents, Subagents, Orchestration bank, Routing), **Quality** (QA, Lessons, Learn) and **History** (Timeline,
+(Agents, Subagents, Orchestration bank, Routing), **Quality** (QA, Lessons, Learn, Evaluation) and **History** (Timeline,
 Flow archive, Glossary), with Settings at the foot (one agent's live view opens from Agents or Subagents). Pages
 refresh themselves; the Refresh button in the page header rebuilds at once.
 
@@ -232,7 +234,7 @@ mode is `:root[data-theme="dark"]`.
 
 - **The rail** (56 px, icons only): the brand mark and the Project menu, then the pages in four groups,
   Work (Home, Flows, Tickets, Generators), Agents (Agents, Subagents, Orchestration bank, Routing), Quality
-  (QA, Lessons, Learn) and History (Timeline, Flow archive, Glossary), and at the foot Ask, Alerts, Spend,
+  (QA, Lessons, Learn, Evaluation) and History (Timeline, Flow archive, Glossary), and at the foot Ask, Alerts, Spend,
   Phone on (while phone access is on), Settings and Theme. A thin line marks each group; open, the group's
   name sits on it, and a screen reader hears it as a heading. Hover it for 300 ms,
   or Tab into it, and it opens to 200 px with labels; the pin at the top keeps
@@ -1645,7 +1647,52 @@ read again with every status refresh without redrawing.
   still ahead as a dashed accent outline; select it again, or press Escape, to clear. The chips sit
   on each flow's current step from the same `progress`. A step clicked in a flow's head opens this
   page on that node, with that flow lit (`AgentsPage.showNode`).
-- **Pipeline score**, a strip above the diagram (`score.mjs`, `GET /api/score`, `score-strip.js`, `score-view.js`):
+- **Log**, the side panel's third choice (`score-log.mjs`, `GET /api/log`, `pipeline-log.js`): one timeline of what
+  happened, newest first. Each event is a time (as the pages show times, the exact one on hover), one plain
+  sentence ("QA failed this and sent it back to Agent 1."), the flow's title, and, when it put a count in a score, a
+  quiet tag such as **Counted: right, caught**. The events: a flow started, its route planned or changed, work handed
+  to QA, each pass and failure (earlier attempts too), QA's push, a flow finished with no QA record, dropped, stopped
+  at QA, stalled, and every saved change to an agent's specification or rules. A refused push is not shown: the flow file keeps
+  no time for it. The tags sit on the very events the scorecard counts, so the events tagged in a window add up to
+  its four counts. Chips filter it: All, Delivered, Caught, Missed, Slipped through, Rules. It counts over the
+  scorecard's window (the one last picked on the Evaluation page). Click an event to select its flow, as on Tickets. A refresh reads it again with the diagram
+  and keeps the filter, the scroll position and the focused row.
+
+Home still shows the agents as compact cards. A state is a dot and one word
+(hover it for the detail, click the word for its meaning):
+
+- **Working**: the harness says busy, or its transcript changed in the last minute. When its latest tool call runs tests or checks (vitest, jest, tsc, eslint, playwright test, flutter test or analyze, dart test, npm or pnpm test, lint and typecheck, still running or finished under two minutes ago) the hover says running tests and the dot is accent blue.
+- **Idle**: not doing anything right now.
+
+- **Click** a card to watch that agent live. On the Agents page, a subagent row in an
+  agent's details card watches the subagent.
+
+The diagram is `public/pipeline-layout.js` (layers from the graph), `pipeline-view.js`
+(boxes over one SVG of arrows, patched in place), `pipeline-tickets.js`,
+`pipeline-details.js` and `pipeline-panel.js`, styled by `pipeline.css`. The Specification and Rules sections are
+`agent-rules-view.js` (pure HTML) and `agent-rules.js` (the editor, its requests, and the repaint that keeps it
+in place), styled by `agent-rules.css`.
+
+### Evaluation (#/evaluation)
+
+The Evaluation page (`evaluation-page.js`, `evaluation.css`; the rail's Quality group, after Learn) holds the full
+numbers, top to bottom. **Outputs still needed** (`eval-need.js`) says how many more judged outputs each score needs
+before its 95% margin of error is within the margin picked (±5, ±10 or ±15 points, remembered in `localStorage`
+`eval.margin`): n = ceil(1.96² · p(1 − p) / m²), never below the rule of three, ceil(3 / m). The counts come from
+the all-time scorecard, the pace from the 30 day one; a failed 30 day read keeps the last pace, and with none read
+yet the sentence says the pace could not be read. Then the three strips below. Each part is read again when the
+page opens, every minute while it shows, and on Refresh. `#/evaluation?part=score|time|tokens` opens the page at
+that strip, held under the page header by `scroll-keep.js` while the parts above it draw.
+
+On the Agents page the brief (`brief-view.js`, `brief-strip.js`, `brief.css`) shows three cards over the diagram:
+the F1 score, the time per job and the tokens of the last 30 days, from the same views as the strips. Time per job
+and Tokens draw a bar per day; the F1 card draws no strip. Each links here, Pipeline time and Pipeline tokens to
+their strip. A card with no answer yet says Loading…, one whose read failed says Could not be read, and a failed
+read after a good one keeps the last numbers. The dollar figure is an estimate, and its line starts est. cost.
+The row stacks to one column when its column (`.pl-main`, a size container) is under 760 px, and under 720 px of
+window.
+
+- **Pipeline score**, a strip on the Evaluation page (`score.mjs`, `GET /api/score`, `score-strip.js`, `score-view.js`):
   the whole orchestration scored the way a machine-learning model is. The pipeline makes one call on each piece of
   work, let it through to the Output or hold it back, and four counts follow:
 
@@ -1664,10 +1711,11 @@ read again with every status refresh without redrawing.
   its own time (so a flow QA passed or stopped counts at that final verdict), a stalled flow from the day it
   stalled, any other flow by its last update; anything with no stored time is never counted. Flows still on their
   way are not counted; archived ones are, deleted ones never. **How it is counted** opens the four boxes with the live
-  counts, each with **See these in the log** (the side panel opens on Log with that filter), the flows that slipped
+  counts, each with **See these in the log** (the Agents page opens with its side panel on Log at that filter), the flows that slipped
   through or were missed (each a link to the flow), the sums, and a By agent table (handed to QA, passed first
   time, sent back). The window, F1 or F4, and the strip collapsed to one line are remembered in this browser; the
-  strip is read again with the diagram.
+  strip is read again when the page opens, every minute while it shows, and on Refresh. On the Agents page a brief
+  card above the diagram shows the F1 score of the last 30 days, with precision and recall, linking here.
 - **Pipeline time**, a block under the score (`time-stats.mjs`, `time-stages.mjs`, `GET /api/time`, `time-strip.js`,
   `time-view.js`): how much work finishes and how long it takes, counted only from times the flow files store.
   Finished is the score's delivered cell (`score.mjs cellOf`), so the two never disagree on what finished. Five
@@ -1702,31 +1750,6 @@ read again with every status refresh without redrawing.
   added (whole lines only; a file that shrank or was replaced is read again, a file that is gone dropped). On
   2026-11-25 the first build of 507 files (2.1 GB) took about 11 s and a warm refresh about 0.15 s; it runs in the
   background after startup, and the block says how far it got until it is done.
-- **Log**, the side panel's third choice (`score-log.mjs`, `GET /api/log`, `pipeline-log.js`): one timeline of what
-  happened, newest first. Each event is a time (as the pages show times, the exact one on hover), one plain
-  sentence ("QA failed this and sent it back to Agent 1."), the flow's title, and, when it put a count in a score, a
-  quiet tag such as **Counted: right, caught**. The events: a flow started, its route planned or changed, work handed
-  to QA, each pass and failure (earlier attempts too), QA's push, a flow finished with no QA record, dropped, stopped
-  at QA, stalled, and every saved change to an agent's specification or rules. A refused push is not shown: the flow file keeps
-  no time for it. The tags sit on the very events the scorecard counts, so the events tagged in a window add up to
-  its four counts. Chips filter it: All, Delivered, Caught, Missed, Slipped through, Rules. It counts over the
-  scorecard's window. Click an event to select its flow, as on Tickets. A refresh reads it again with the diagram
-  and keeps the filter, the scroll position and the focused row.
-
-Home still shows the agents as compact cards. A state is a dot and one word
-(hover it for the detail, click the word for its meaning):
-
-- **Working**: the harness says busy, or its transcript changed in the last minute. When its latest tool call runs tests or checks (vitest, jest, tsc, eslint, playwright test, flutter test or analyze, dart test, npm or pnpm test, lint and typecheck, still running or finished under two minutes ago) the hover says running tests and the dot is accent blue.
-- **Idle**: not doing anything right now.
-
-- **Click** a card to watch that agent live. On the Agents page, a subagent row in an
-  agent's details card watches the subagent.
-
-The diagram is `public/pipeline-layout.js` (layers from the graph), `pipeline-view.js`
-(boxes over one SVG of arrows, patched in place), `pipeline-tickets.js`,
-`pipeline-details.js` and `pipeline-panel.js`, styled by `pipeline.css`. The Specification and Rules sections are
-`agent-rules-view.js` (pure HTML) and `agent-rules.js` (the editor, its requests, and the repaint that keeps it
-in place), styled by `agent-rules.css`.
 
 ## Messages (who is talking to whom)
 
@@ -1912,7 +1935,7 @@ token counts already record. **No model is run**: nothing here costs anything.
   flows`, never a number. An open ticket on the Tickets page shows one worked out on the fly. Once a flow finishes,
   its Cost block sets the estimate against the actual, and **How good the estimates have been** (folded inside
   Pipeline time) gives the median error, `Too few to trust` under 5. `predict-estimate.mjs`.
-- **Alerts.** One line at the top of the Agents page, above Pipeline score (Home shows the count), the rows folded
+- **Alerts.** One line at the top of the Agents page, above the brief cards (Home shows the count), the rows folded
   under it; one agent holding 3 or more flows past their usual time is ONE row with **Dismiss all for today** and
   its flows folded under it, and a flow alert can be **snoozed for a week** (it returns after 7 days, or at once when
   the flow moves to another step: for long-lived tracking flows). **Taking long**:

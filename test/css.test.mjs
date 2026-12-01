@@ -1,7 +1,7 @@
 // The visual language (spec 8) as greps over the stylesheets: the two layout
 // breakpoints in shell.css, every motion class switched off under reduced
 // motion, one 6 px radius, and no shadow outside the drawer, the popovers and
-// the alerts panel. Light mode keeps its colours.
+// the alerts panel. Light mode holds the redesign palette.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -72,10 +72,14 @@ test('no resting shadow on cards: only the drawer, popovers, menus and the alert
   assert.deepEqual(offenders, [])
 })
 
-test('light mode keeps its colours: the tokens are unchanged', () => {
+// Updated for the 2026-11-28 redesign (design canvas 7oVMGfrSdEi8ws4JL4jtf2): this pin held the old light values
+// (ink #1a1a1f, line #e4e4e9, accent #4a4ed4); light mode now takes the redesign palette on purpose. The full
+// per-theme values and their contrast are pinned in test/theme-tokens.test.mjs.
+test('light mode holds the redesign palette', () => {
   const root = read('styles.css').match(/:root\s*\{([^}]*)\}/)[1]
-  for (const [k, v] of Object.entries({ '--bg': '#f6f6f7', '--surface': '#ffffff', '--ink': '#1a1a1f', '--line': '#e4e4e9', '--accent': '#4a4ed4' })) {
-    assert.match(root, new RegExp(`${k}:\\s*${v};`), k)
+  const literal = v => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') // rgba(...) carries regex characters
+  for (const [k, v] of Object.entries({ '--bg': '#f6f6f7', '--surface': '#ffffff', '--ink': '#141418', '--line': 'rgba(15,15,20,0.08)', '--accent': '#8b7cf6' })) {
+    assert.match(root, new RegExp(`${k}:\\s*${literal(v)};`), k)
   }
 })
 

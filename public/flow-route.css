@@ -11,7 +11,7 @@
 /* every step a state: one look per state, on the strip and the line alike */
 .rt-s { border: 1px solid transparent; border-radius: var(--radius); }
 .rt-s.s-done { background: var(--surface-3); color: var(--ink-2); }
-.rt-s.s-current { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.rt-s.s-current { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-ink); font-weight: 600; }
 .rt-s.s-upcoming { background: transparent; border: 1px solid var(--line-strong); color: var(--muted); }
 .rt-s.s-skipped { background: transparent; border: 1px dashed var(--line); color: var(--faint); }
 .rt-s.qa-ok { border-color: var(--ok); color: var(--ok); }

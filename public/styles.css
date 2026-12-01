@@ -28,19 +28,33 @@
   --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
 
   --bg: #f6f6f7;
+  --rail: #fbfbfc; /* the rail (shell.css #rail), from the design */
   --surface: #ffffff;
-  --surface-2: #f2f2f4;
+  --surface-2: #f3f3f5;
   --surface-3: #e9e9ed;
-  --ink: #1a1a1f;
+  --ink: #141418;
   --ink-2: #44444c;
-  --muted: #5c5c66;
+  --muted: #5d5d6a;
   --faint: #6e6e78;
-  --line: #e4e4e9;
+  --line: rgba(15,15,20,0.08);
   --line-strong: #cfcfd7;
-  --accent: #4a4ed4;
+  --accent: #8b7cf6;
   --accent-ink: #ffffff;
-  --accent-soft: #eeeefc;
+  --accent-soft: rgba(139,124,246,0.1);
+  /* the redesign (design canvas 7oVMGfrSdEi8ws4JL4jtf2). The accent itself is too light to read as text
+     or to carry white text in light mode (3.3:1 on white), so text takes --accent-text (4.5:1 and up)
+     and a filled button takes --accent-fill (5.3:1 under white). */
+  --inset: rgba(15,15,20,0.04);
+  --line-hi: rgba(15,15,20,0.12);
+  --line-dim: rgba(15,15,20,0.22);
+  --accent-text: #564d99;
+  --accent-fill: #6a5ebb;
+  --glow: rgba(139,124,246,0.7);
+  --spot: rgba(139,124,246,0.06);
+  --bar-lo: rgba(15,15,20,0.12);
+  --radius-card: 16px;
 
+  /* light keeps the old status colours: the design light warn fails 4.5:1 as text on white */
   --ok: #1d8a4b;
   --warn: #975800;
   --bad: #c4322b;
@@ -92,22 +106,33 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #0e0e11;
-  --surface: #151519;
-  --surface-2: #1b1b20;
-  --surface-3: #24242a;
-  --ink: #ececf0;
+  --rail: #111114;
+  --surface: #17171b;
+  --surface-2: #1e1e23;
+  --surface-3: #25252b;
+  --ink: #f2f2f4;
   --ink-2: #c4c4cc;
-  --muted: #a1a1ac;
+  --muted: #9e9eaa;
   --faint: #868691;
-  --line: #25252c;
-  --line-strong: #35353e;
-  --accent: #9195ff;
+  --line: rgba(255,255,255,0.075);
+  --line-strong: rgba(255,255,255,0.16);
+  --accent: #8b7cf6;
+  /* dark text on the dark fills: white on #8b7cf6 is 3.3:1, this is 5.8:1 (and 8:1 on --bad) */
   --accent-ink: #0e0e11;
-  --accent-soft: #212246;
+  --accent-soft: rgba(139,124,246,0.16);
+  --inset: rgba(255,255,255,0.04);
+  --line-hi: rgba(255,255,255,0.12);
+  --line-dim: rgba(255,255,255,0.2);
+  /* lighter than the accent: #8b7cf6 text on an accent-soft chip over a raised card is only 4.0:1, this is 5.3:1 */
+  --accent-text: #a397ff;
+  --accent-fill: #8b7cf6;
+  --glow: rgba(139,124,246,0.85);
+  --spot: rgba(139,124,246,0.09);
+  --bar-lo: rgba(255,255,255,0.13);
 
-  --ok: #4cc47f;
-  --warn: #e5a54a;
-  --bad: #f0756d;
+  --ok: #3dd68c;
+  --warn: #f5b451;
+  --bad: #f38a8a;
   --idle: #6b6b75;
   --add-bg: #11291c;
   --add-ink: #8fe0b0;
@@ -225,7 +250,7 @@ button, select, input[type="search"] {
 button { cursor: pointer; }
 button:hover, select:hover { border-color: var(--muted); }
 button:disabled { opacity: .6; cursor: progress; }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 550; }
+button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-ink); font-weight: 550; }
 button.primary:hover { filter: brightness(1.08); }
 button.link, a.link {
   border: 0; background: none; padding: 2px 0; color: var(--muted); text-decoration: none; cursor: pointer;
@@ -355,8 +380,8 @@ pre.diff .d .sg { color: var(--del-edge); font-weight: 700; }
 pre.diff mark { color: inherit; border-radius: 2px; padding: 1px 0; }
 pre.diff .a mark { background: var(--add-mark); }
 pre.diff .d mark { background: var(--del-mark); }
-pre.diff .h { color: var(--accent); background: var(--accent-soft); margin: 4px 0; }
-pre.diff .h .sg { color: var(--accent); }
+pre.diff .h { color: var(--accent-text); background: var(--accent-soft); margin: 4px 0; }
+pre.diff .h .sg { color: var(--accent-text); }
 pre.diff .f { font-weight: 650; color: var(--ink); padding: 10px 14px 4px 10px; border-top: 1px solid var(--line); margin-top: 6px; display: flex; gap: 12px; align-items: baseline; }
 pre.diff .f:first-child { border-top: 0; margin-top: 0; padding-top: 4px; }
 pre.diff .m { color: var(--faint); }
@@ -381,7 +406,7 @@ pre.diff .more { color: var(--muted); font-style: italic; padding: 4px 14px 2px 
 .st.mod { color: var(--warn); }
 .st.add { color: var(--add-ink); }
 .st.del { color: var(--del-ink); }
-.st.ren { color: var(--accent); }
+.st.ren { color: var(--accent-text); }
 .st.new { color: var(--add-ink); }
 pre.cmd { padding: 8px 12px; white-space: pre-wrap; word-break: break-word; }
 details.res summary { font-size: 12.5px; color: var(--muted); cursor: pointer; margin-top: 4px; width: fit-content; }
@@ -425,7 +450,7 @@ details.res pre { padding: 8px 12px; white-space: pre-wrap; word-break: break-wo
 .flow-labels .row-l { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; border-top: 1px solid var(--line); }
 .flow-labels .row-l .k { display: flex; align-items: baseline; gap: 8px; max-width: 100%; }
 .flow-labels .row-l .k .id { cursor: pointer; }
-.flow-labels .row-l .k .id:hover { color: var(--accent); }
+.flow-labels .row-l .k .id:hover { color: var(--accent-text); }
 .flow-labels .row-l .ttl { font-size: 12.5px; color: var(--ink-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .flow-labels .row-l.sub .ttl { color: var(--muted); }
 .flow-labels .row-l .empty-row { color: var(--faint); font-size: 12.5px; }
@@ -548,3 +573,11 @@ svg.axis .tick { stroke: var(--line-strong); }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   .theme-fade, .theme-fade *, .theme-fade *::before, .theme-fade *::after { transition: none !important; }
 }
+
+/* The cursor spotlight (glow.js): a soft light under the pointer and a brighter ring at the card edge. */
+[data-glow] { position: relative; isolation: isolate; }
+[data-glow].glowing::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(360px circle at var(--gx) var(--gy), var(--spot), transparent 65%);
+}
+[data-glow].glowing { border-color: color-mix(in srgb, var(--glow) 55%, var(--line)); }

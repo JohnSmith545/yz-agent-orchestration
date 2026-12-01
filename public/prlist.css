@@ -54,7 +54,7 @@ a.prl-title:hover { text-decoration: underline; text-decoration-color: var(--lin
 .prl-sep { margin: 0 7px; color: var(--faint); }
 .prl-w { white-space: nowrap; } /* one word group never breaks inside: ready for you to merge stays whole */
 .prl-meta .dot { font-size: 12.5px; color: var(--muted); gap: 6px; }
-.prl-needs { color: var(--accent); font-weight: 550; }
+.prl-needs { color: var(--accent-text); font-weight: 550; }
 .prl-flow { font-size: 12.5px; }
 
 /* a pull request that needs you: one small accent dot in the margin, so the titles stay in line */

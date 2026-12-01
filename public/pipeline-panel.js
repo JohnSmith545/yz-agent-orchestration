@@ -13,11 +13,13 @@
 //   there is something to show, How to test: the QA page for a ticket QA has a record of, else the flow's own
 //   How to test on its Output tab (PipelineTickets.testTarget).
 // - Log: the orchestration log (GET /api/log), newest first, with filter chips (All, Delivered, Caught, Missed,
-//   Slipped through, Rules, and Completed: the flows you marked completed, which the rest leave out). It counts over the scorecard's window (ScoreStrip.windowNow, and its `score-window`
-//   event), so a filter lists exactly the events behind that count. Read again whenever the page re-reads the
-//   pipeline (a new pipeline object in update), on a chip, and on a window change; a click on an event with a flow
-//   selects that ticket like a Tickets row. The scorecard's See these in the log sends `pipeline-log` { filter }:
-//   the panel opens on Log with that filter.
+//   Slipped through, Rules, and Completed: the flows you marked completed, which the rest leave out). It counts over
+//   the scorecard's window (ScoreStrip.windowNow, the saved window until the Evaluation page has drawn the scorecard,
+//   and its `score-window` event, heard on the document because the scorecard is on the Evaluation page), so a filter
+//   lists exactly the events behind that count. Read again whenever the page re-reads the pipeline (a new pipeline
+//   object in update), on a chip, and on a window change; a click on an event with a flow selects that ticket like a
+//   Tickets row. The scorecard's See these in the log goes to `#/agents?log=<filter>` (evaluation-page.js), and a
+//   `pipeline-log` { filter } on the page opens the panel on Log with that filter.
 // A refresh never flickers or jumps: a list is swapped only when its HTML changed, and the scroll position is kept
 // while the mode stays the same; the filter lives here, so a refresh keeps it.
 // Open or closed and the switch are remembered in this browser (localStorage, every access in try/catch);
@@ -183,8 +185,9 @@
       const row = e.target.closest('[data-ticket]')
       if (row) onSelect(row.dataset.ticket)
     })
-    // From the scorecard above the diagram: its window changed, or See these in the log was clicked.
-    page?.addEventListener('score-window', () => {
+    // From the scorecard on the Evaluation page: its window changed (the event bubbles to the document, never through
+    // this page), or See these in the log was clicked (#/agents?log=<filter>, below, sends it here).
+    document.addEventListener('score-window', () => {
       if (mode() === 'log') loadLog()
       else log.key = null
     })
@@ -222,6 +225,15 @@
       isOpen: () => st.open,
     }
   }
+
+  // `#/agents?log=<filter>` (See these in the log, from the scorecard on the Evaluation page): once the panel is drawn,
+  // it opens on the Log with that filter, as `#/agents?outputs` opens the Output list (completed-view.js)
+  window.Shell?.onRoute?.(r => {
+    const filter = r.view === 'agents' ? r.params?.query?.log : undefined
+    if (filter === undefined) return
+    const send = () => document.querySelector('#agentsView .pl-page')?.dispatchEvent(new CustomEvent('pipeline-log', { detail: { filter } }))
+    window.Shell.whenReady('#agentsView .pl-panel-list', () => setTimeout(send, 50), 4000)
+  })
 
   window.PipelinePanel = { create, modeOf }
 })()

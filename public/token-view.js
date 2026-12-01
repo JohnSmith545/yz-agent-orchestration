@@ -1,4 +1,4 @@
-// Pipeline tokens on the Agents page, the PURE half: token counts and dollars as the block shows them, the five
+// Pipeline tokens on the Evaluation page, the PURE half: token counts and dollars as the block shows them, the five
 // tiles, the collapsed line, the note while the first build runs, the bars per day in tokens or dollars and their
 // text list, the by agent and by model tables, the How it is counted HTML and the block's fixed skeleton. No DOM, no
 // fetch, no storage (token-strip.js does those), so test/token-view.test.mjs runs it in a vm with a bare window.
