@@ -68,6 +68,7 @@
     <div class="pl-prs" id="plPrs" data-prl hidden></div>
     <div class="pl-page">
       <div class="pl-main">
+        <section class="oc-row" id="plOrchs" aria-label="Orchestrations on this machine" hidden></section>
         <section class="bf-row" id="plBrief"></section>
         <div class="pl-outputs" id="plOutputs" data-cv-line hidden></div>
         <div class="pl-wrap" id="plDiagram"></div>
@@ -81,6 +82,8 @@
     panel = window.PipelinePanel.create(section.querySelector('#plPanel'), { page: box, onSelect: pickTicket })
     // the agents' settings window (agent-window.js) holds the rules editor now; closing it clears the address
     window.AgentWindow?.attach({ data: () => ({ graph: pipeline?.graph || null, status }), onClose: closedAgent })
+    // every orchestration on this machine, side by side (orch-cards.js, fed by detect-watch.js)
+    window.OrchCards?.create(section.querySelector('#plOrchs'))
     // the brief above the diagram (brief-strip.js): F1, time per job and tokens; the full numbers are on Evaluation
     brief = window.BriefStrip?.create(section.querySelector('#plBrief')) || null
     // the line over the diagram (completed-view.js fills it), and a sign-off re-reads the pipeline: the flow leaves it

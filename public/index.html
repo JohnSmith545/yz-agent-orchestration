@@ -41,6 +41,7 @@
 <link rel="stylesheet" href="archive.css">
 <link rel="stylesheet" href="human.css">
 <link rel="stylesheet" href="projects.css">
+<link rel="stylesheet" href="detect.css">
 <link rel="stylesheet" href="completed.css">
 <link rel="stylesheet" href="quality.css">
 <link rel="stylesheet" href="predict.css">
@@ -207,9 +208,14 @@
 <script src="scroll-keep.js"></script>
 <script src="routing-tickets.js"></script>
 <script src="factory.js"></script>
+<!-- detect-add.js BEFORE detect-watch.js: the watcher offers Add as project only once DetectAdd is on the page. -->
+<script src="detect-add.js"></script>
 <!-- palette.js BEFORE notify.js: both take Escape on window capture, and the palette (on top) must hear it first. -->
 <script src="palette.js"></script>
 <script src="notify.js"></script>
+<script src="detect-watch.js"></script>
+<script src="orch-cards.js"></script>
+<script src="project-usage.js"></script>
 <script src="reminders.js"></script>
 <script src="spend.js"></script>
 <script src="explain.js"></script>
