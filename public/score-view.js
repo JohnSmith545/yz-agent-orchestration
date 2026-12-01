@@ -1,4 +1,4 @@
-// The pipeline scorecard on the Agents page, the PURE half: what each tile says, the one line shown when the strip
+// The pipeline scorecard on the Evaluation page, the PURE half: what each tile says, the one line shown when the strip
 // is collapsed, the How it is counted HTML, the strip's fixed skeleton, and what a remembered choice means. No DOM,
 // no fetch, no storage (score-strip.js does those), so test/score-view.test.mjs runs it in a vm with a bare window.
 //

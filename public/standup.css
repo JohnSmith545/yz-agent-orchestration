@@ -18,7 +18,7 @@
 
 .su-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 32px; margin-bottom: 8px; }
 .su-made { color: var(--ink-2); font-weight: 550; min-width: 0; overflow-wrap: anywhere; }
-.su-made.su-archived { color: var(--accent); }
+.su-made.su-archived { color: var(--accent-text); }
 .su-progress { min-width: 0; }
 .su-copied { margin-left: auto; color: var(--ink-2); }
 .su-copied:empty { display: none; }

@@ -271,3 +271,13 @@ test('the styles keep the look: tokens for colour, the one radius, no shadow, no
   }
   for (const f of ['qa.css', 'flow-explain.css', 'qa-view.js', 'qa-page.js', 'flow-explain.js', 'flow-explain-view.js', 'flow-qa-line.js']) assert.ok(!read(f).includes('—'), f)
 })
+
+// Regression (final review, 2026-12-01): the current step's shape was filled with --accent-soft, which is see-through,
+// so the edges behind it showed through the box. An opaque 10% accent tint over the card colour.
+test('the current step on the path is filled opaque, never see-through', () => {
+  const css = fs.readFileSync(path.join(PUBLIC, 'flow-explain.css'), 'utf8')
+  const rule = css.match(/svg\.dg\.xp-path \.xp-now \.dg-shape \{([^}]*)\}/)
+  assert.ok(rule)
+  assert.match(rule[1], /fill: color-mix\(in srgb, var\(--accent\) 10%, var\(--surface\)\);/)
+  assert.doesNotMatch(rule[1], /accent-soft/)
+})

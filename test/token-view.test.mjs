@@ -211,10 +211,12 @@ test('the block is on the page, in npm run check, under Pipeline time, and drive
   assert.ok(html.indexOf('src="token-strip.js"') > html.indexOf('src="token-view.js"'))
   const check = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).checkList
   for (const f of ['public/token-view.js', 'public/token-strip.js']) assert.ok(check.includes(`node --check ${f}`), f)
-  const page = read('agents-page.js')
-  assert.ok(page.indexOf('id="plTokens"') > page.indexOf('id="plTime"'))
-  assert.match(page, /TokenStrip\?\.create/)
-  assert.match(page, /tokens\?\.refresh\(\)/)
+  // on the Evaluation page since Task 5 of the redesign (the Agents page keeps a brief, brief-strip.js); its refresh
+  // on open, on the timer and on the header Refresh is tested in evaluation-page.test.mjs
+  const page = read('evaluation-page.js')
+  assert.ok(page.indexOf('id="evTime"') > 0 && page.indexOf('id="evTokens"') > page.indexOf('id="evTime"'))
+  assert.match(page, /TokenStrip\?\.create\(section\.querySelector\('#evTokens'\)\)/)
+  assert.doesNotMatch(read('agents-page.js'), /id="plTokens"|TokenStrip/, 'not on the Agents page any more')
   const strip = read('token-strip.js')
   assert.match(strip, /ScoreStrip\?\.windowNow/)
   assert.match(strip, /'score-window'/)

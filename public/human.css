@@ -51,13 +51,13 @@
 
 /* ─── Human review (the Agents diagram, human-review.js) ───────────────────── */
 
-/* Inside the diagram canvas, placed by the layout under the boxes and arrows; it looks like a box of the diagram
-   (the same surface, hairline and radius as .pl-node), with the waiting-on-you amber on its left edge. */
+/* Inside the diagram canvas, placed by the layout under the boxes and arrows. The approved redesign makes it a card
+   of the page (the card radius, hairline and surface of the brief cards); the amber dot before its name (.hr-dot)
+   is what says it waits on you. */
 .hr-box { position: absolute; display: flex; flex-direction: column; min-width: 0; overflow: hidden;
   /* tall enough for four or five questions when the screen has room, never more than the screen: the rows scroll inside */
   max-height: clamp(340px, calc(100vh - var(--header-h) - 56px), 760px);
-  background: var(--surface); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line)); border-left: 3px solid var(--warn);
-  border-radius: var(--radius); }
+  border-radius: var(--radius-card); border: 1px solid var(--line); background: var(--surface); }
 .hr-head { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 10px 14px 8px; border-bottom: 1px solid var(--line); }
 .hr-h { margin: 0; white-space: nowrap; font-size: 13.5px; font-weight: 600; color: var(--ink); }
 .hr-h:focus { outline: none; }
@@ -66,6 +66,12 @@
 .hr-dot.is-calm { background: var(--line-strong); }
 .hr-split { color: var(--ink-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .hr-chips-box { flex: none; padding: 8px 14px 6px; border-bottom: 1px solid var(--line); }
+/* the filter chips as one segmented control, the look of the Evaluation margins (.ev-margins): an inset track, the
+   pressed one raised on the card colour. human.css loads after score.css, so these win over its chip look at equal weight */
+.hr-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; max-width: 100%; padding: 3px; border-radius: 10px; background: var(--inset); }
+.hr-chips button { height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 500; }
+.hr-chips button:hover { color: var(--ink); }
+.hr-chips button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); font-weight: 550; }
 .hr-chip-n { color: var(--muted); font-variant-numeric: tabular-nums; }
 .hr-chips button[aria-pressed="true"] .hr-chip-n { color: var(--ink-2); }
 .hr-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin-top: 6px; }
@@ -89,6 +95,8 @@
 .hr-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .hr-acts .fl-text { display: flex; gap: 6px; flex-wrap: wrap; }
 .hr-acts .fl-text input { min-width: 0; width: 220px; max-width: 100%; }
+.hr-acts .fl-other { flex-basis: 100%; } /* your own words: a line of its own under the two choices */
+.hr-acts .fl-other input { flex: 1 1 220px; width: auto; }
 
 /* the count on the rail's Agents entry */
 .hr-rail-count { position: absolute; top: -3px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px;
@@ -104,3 +112,16 @@
 @media (max-width: 600px) {
   .hr-acts .fl-text input { width: 100%; }
 }
+
+/* Replying to a waiting session (human-review.js replyHtml): a box and Send, then how it went */
+.hr-reply { display: flex; align-items: flex-end; gap: 8px; margin-top: 8px; }
+.hr-reply textarea { flex: 1; min-width: 0; resize: vertical; min-height: 40px; font: inherit; font-size: 13px; line-height: 1.45;
+  padding: 6px 10px; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); }
+.hr-reply textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.hr-reply-state, .hr-reply-note { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
+.hr-reply-state.is-failed { color: var(--warn); }
+@media (max-width: 640px) { .hr-reply { flex-direction: column; align-items: stretch; } }
+/* the session page's copy of it, above Live activity (agent.js) */
+.agent-reply { margin: 0 0 16px; padding: 12px 16px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line)); border-left: 3px solid var(--warn); border-radius: var(--radius); }
+.agent-reply-q { margin: 0; font-size: 13.5px; color: var(--ink); }
+.agent-reply-q b { color: var(--warn); font-weight: 600; }

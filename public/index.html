@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Yz Agent Orchestration</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='3' y='3' width='10' height='10' rx='2' fill='%234a4ed4'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='3' y='3' width='10' height='10' rx='2' fill='%238b7cf6'/%3E%3C/svg%3E">
 <script src="theme.js"></script>
 <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -37,14 +37,17 @@
 <link rel="stylesheet" href="score.css">
 <link rel="stylesheet" href="time.css">
 <link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="brief.css">
 <link rel="stylesheet" href="archive.css">
 <link rel="stylesheet" href="human.css">
 <link rel="stylesheet" href="projects.css">
+<link rel="stylesheet" href="detect.css">
 <link rel="stylesheet" href="completed.css">
 <link rel="stylesheet" href="quality.css">
 <link rel="stylesheet" href="predict.css">
 <link rel="stylesheet" href="routing.css">
 <link rel="stylesheet" href="learn.css">
+<link rel="stylesheet" href="evaluation.css">
 <link rel="stylesheet" href="phone-card.css">
 <link rel="stylesheet" href="prlist.css">
 </head>
@@ -99,6 +102,7 @@
   <section id="lessonsView" aria-label="Lessons" hidden></section>
   <section id="routingView" aria-label="Routing" hidden></section>
   <section id="learnView" aria-label="Learn" hidden></section>
+  <section id="evaluationView" aria-label="Evaluation" hidden></section>
 </main>
 
 <aside id="drawer" aria-label="Ask" hidden></aside>
@@ -124,8 +128,10 @@
 <script src="agent-window.js"></script>
 <script src="pipeline-human.js"></script>
 <script src="pipeline-output.js"></script>
+<script src="pipeline-fit.js"></script>
 <script src="pipeline-view.js"></script>
 <script src="pipeline-log.js"></script>
+<script src="flow-stepper.js"></script>
 <script src="pipeline-panel.js"></script>
 <script src="score-view.js"></script>
 <script src="score-strip.js"></script>
@@ -134,6 +140,10 @@
 <script src="time-strip.js"></script>
 <script src="token-view.js"></script>
 <script src="token-strip.js"></script>
+<script src="brief-view.js"></script>
+<script src="brief-strip.js"></script>
+<script src="eval-need.js"></script>
+<script src="evaluation-page.js"></script>
 <script src="subagents-page.js"></script>
 <script src="worktrees.js"></script>
 <script src="diff.js"></script>
@@ -198,9 +208,14 @@
 <script src="scroll-keep.js"></script>
 <script src="routing-tickets.js"></script>
 <script src="factory.js"></script>
+<!-- detect-add.js BEFORE detect-watch.js: the watcher offers Add as project only once DetectAdd is on the page. -->
+<script src="detect-add.js"></script>
 <!-- palette.js BEFORE notify.js: both take Escape on window capture, and the palette (on top) must hear it first. -->
 <script src="palette.js"></script>
 <script src="notify.js"></script>
+<script src="detect-watch.js"></script>
+<script src="orch-cards.js"></script>
+<script src="project-usage.js"></script>
 <script src="reminders.js"></script>
 <script src="spend.js"></script>
 <script src="explain.js"></script>
@@ -221,5 +236,6 @@
 <script src="learn-page.js"></script>
 <script src="prlist-view.js"></script>
 <script src="prlist.js"></script>
+<script src="glow.js"></script>
 </body>
 </html>

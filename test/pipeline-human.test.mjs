@@ -61,7 +61,12 @@ test('rows: a line per kind waiting (one when none), plus at most three chips', 
 })
 
 test('pipeline-view draws the Human task box with this file, and every other box as before', () => {
-  assert.equal(V.nodeInner(HUMAN, { list: [tk(1)], counts: { ask: 2 } }), H.inner(HUMAN, { list: [tk(1)], counts: { ask: 2 } }))
+  // the view adds the role icon tile as the head first child (the approved redesign, pipeline-view.js ROLE_ICON);
+  // everything else is this file own inside, unchanged
+  const own = H.inner(HUMAN, { list: [tk(1)], counts: { ask: 2 } })
+  const drawn = V.nodeInner(HUMAN, { list: [tk(1)], counts: { ask: 2 } })
+  assert.equal(drawn.replace(/<span class="pl-node-tile" aria-hidden="true">.*?<\/span>/, ''), own)
+  assert.ok(drawn.startsWith(own.slice(0, own.indexOf('>') + 1) + '<span class="pl-node-tile"'), 'the tile opens the head')
   assert.match(V.nodeInner({ id: 'qa', kind: 'agent', label: 'QA', role: 'qa' }, {}), /QA, no tickets\. Show details\./)
 })
 
@@ -76,4 +81,9 @@ test('wired: a click on the box shows the list; the box is redrawn when the list
   const check = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'package.json'), 'utf8')).checkList
   for (const f of ['public/pipeline-human.js', 'public/pipeline-labels.js', 'pipeline-hand.mjs']) assert.ok(check.includes(`node --check ${f}`), f)
   assert.match(read('pipeline.css'), /\.pl-node\.r-human \{ border-left: 3px solid var\(--warn\); \}/)
+})
+
+test('countText: sessions waiting on you come first, so the Human task box never says nothing waits while one does', () => {
+  assert.equal(H.countText({ session: 1, ask: 0, hand: 0 }), '1 session waiting')
+  assert.equal(H.countText({ session: 2, ask: 1 }), '2 sessions waiting · 1 question')
 })

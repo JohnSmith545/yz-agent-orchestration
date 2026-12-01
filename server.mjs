@@ -16,7 +16,7 @@
 
 import { execFile } from 'node:child_process'
 import { createServer } from 'node:http'
-import { existsSync, promises as fs } from 'node:fs'
+import { existsSync, readFileSync, promises as fs } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -41,6 +41,9 @@ import { pipelineGraph } from './pipeline.mjs'
 import { listRepoSubagents, oneSubagent, sessionFile, ticketBuilders, windowStart } from './subagents.mjs'
 import { listFlows } from './flows.mjs'
 import { pinnedSessions } from './pinned-agents.mjs'
+import { readWaits, standingWaits, tailAfter } from './waiting.mjs' // sessions stopped for the user's permission or reply
+import { useSessionReplies, useWaitingSessions } from './human-routes.mjs' // Human review lists those sessions, and replies to them
+import { makeSessionReplies } from './session-replies.mjs' // the user's reply to a waiting session, as one message
 import { hostAllowed } from './local-origin.mjs'
 import { pushEnv } from './pr-routes.mjs'
 import { makeOrchestration, pulse } from './orchestration.mjs'
@@ -54,6 +57,12 @@ import { makeTokenRoute } from './token-routes.mjs'
 import { makePredictRoute } from './predict-routes.mjs'
 import { makeRoutingRoute } from './routing-routes.mjs'
 import { makePrListRoute } from './prlist-routes.mjs'
+// other orchestrations on this machine: the scan and its route, and what it reads (detect-routes.mjs)
+import { makeAccountCache, makeDetectRoute } from './detect-routes.mjs'
+import { readSessions, readIdeLocks } from './claude-registry.mjs'
+import { group } from './orchestration-detect.mjs'
+import { DETECT_FILE } from './detect-store.mjs'
+import { CONFIG_JSON, CURRENT_PROJECT, effectiveStore, projectRaw, readProjects } from './project-store.mjs'
 // the four smart features connected through their contracts (smart-wiring.mjs)
 import { learnLessons, learnSignals, riskLevelOf, tokensFinal, wireRouting } from './smart-wiring.mjs'
 import { listLessons } from './quality-lessons.mjs'
@@ -251,6 +260,12 @@ async function describeWorktree(wt, idx) {
 
 // ─── agents (Claude sessions) ─────────────────────────────────────────────────
 
+let runningForWaits = [] // the running (not pinned-and-closed) sessions as of the last read: { sessionId, name, label }
+/** The running sessions that wait on the user now (waiting.mjs): the hook's records that still stand. */
+const waitingNow = () => standingWaits(readWaits(), runningForWaits, tailAfter)
+useWaitingSessions(waitingNow)
+useSessionReplies({ replies: makeSessionReplies({ run: claudeRun }), nameOf: id => runningForWaits.find(x => x.sessionId === id)?.name || null })
+
 /** Live sessions in the watched repo, from the harness's session registry. */
 async function liveSessions() {
   const sessions = []
@@ -274,6 +289,7 @@ async function liveSessions() {
       }
     }
   }
+  runningForWaits = sessions.map(x => ({ sessionId: x.sessionId, name: x.name, label: labelOf(x.name) }))
   // A pinned agent whose session is closed still gets listed, idle, from its saved history.
   sessions.push(...pinnedSessions(CONFIG.pinnedAgents, new Set(sessions.map(x => x.sessionId))))
   return sessions
@@ -517,8 +533,10 @@ async function buildStatus() {
 
   const talk = conversations(agents)
   const nameOf = makeNamer(agents.map(a => ({ name: a.name, socket: a._socket, subNames: a._subNames })))
+  const waits = new Map(waitingNow().map(w => [w.sessionId, { kind: w.kind, reason: w.reason, at: w.at }]))
   for (const a of agents) {
     if (a.lastTool?.tool === 'SendMessage') a.lastTool.summary = `to ${nameOf(String(a.lastTool.summary).replace(/^to /, ''))}`
+    a.waitingOnYou = waits.get(a.sessionId) || null // stopped for your permission or reply (waiting.mjs)
     // Who this agent is talking with: the newest edge it is part of, in 30 min.
     const c = talk.find(x => (x.from === a.label || x.to === a.label) && Date.now() - new Date(x.t) < 30 * 60_000)
     a.talkingWith = c ? { with: c.from === a.label ? c.to : c.from, direction: c.from === a.label ? 'to' : 'from', t: c.t, via: c.via } : null
@@ -892,6 +910,34 @@ const projectRoute = makeProjectRoutes({
   gitTop: async dir => { const r = await git(['rev-parse', '--show-toplevel'], dir); return r.ok ? r.out : null },
   sessionNames: async () => (await liveSessions()).map(s => s.name),
 })
+/**
+ * The dashboard's projects as detection matches them (id, name, repo folder, how sessions are recognised), FLAT:
+ * group() reads p.repo, never a raw store entry's config. Read each scan, so a project added since start counts.
+ * currentId is the project this server runs; with no projects.json at start that is config.json's, the primary.
+ */
+function detectProjects() {
+  let base = {}
+  try { base = JSON.parse(readFileSync(CONFIG_JSON, 'utf8')) } catch { /* no config.json: the store alone */ }
+  const store = effectiveStore(readProjects(undefined, () => {}), base) // a broken projects.json warned once at start
+  const projects = store.projects.map(p => {
+    const raw = projectRaw(base, store, p)
+    return { id: p.id, name: p.name, repo: raw.repo || '', sessionCwdMatch: raw.sessionCwdMatch || '' }
+  })
+  return { projects, currentId: CURRENT_PROJECT?.id ?? store.projects.find(p => p.primary)?.id }
+}
+// Other orchestrations running on this machine (detect-routes.mjs): Claude Code sessions in other IDE windows,
+// grouped by project folder, with the account and usage that runs each. The account file is re-read only when it changes.
+const accountOf = makeAccountCache()
+const detectRoute = makeDetectRoute({
+  file: DETECT_FILE,
+  port: PORT,
+  scan: async () => {
+    const [sessions, locks] = await Promise.all([readSessions({ claudeDirs: CLAUDE_DIRS }), readIdeLocks({ claudeDirs: CLAUDE_DIRS })])
+    const dirs = [...new Set(sessions.map(s => s.claudeDir))]
+    const accounts = new Map(await Promise.all(dirs.map(async d => [d, await accountOf(d)])))
+    return group({ sessions, locks, accounts, ...detectProjects() })
+  },
+})
 /** Each agent's model, effort, files and notes, from its window on the Agents page (agent-settings-routes.mjs). */
 const agentSettingsRoute = makeAgentSettingsRoute({ port: PORT })
 /** The Phone card on Settings (phone-desktop-routes.mjs): on this 127.0.0.1 listener only. */
@@ -918,6 +964,7 @@ const server = createServer(async (req, res) => {
   projectRoute.track(req, res) // a write still being answered holds a project switch back
   try {
     if (await projectRoute(req, res, url)) return
+    if (await detectRoute.handle(req, res, url)) return
     if (FACTORY_PREFIXES.some(prefix => url.pathname.startsWith(prefix))) {
       // `fetched`: Send reuses the server's own fetch of origin when it is under a minute old (pr-routes.mjs)
       const fetched = remote => (remote === 'origin' && fetchState.ok ? fetchState.at : null)
@@ -994,6 +1041,8 @@ console.log(`Yz Agent Orchestration on http://127.0.0.1:${PORT}${CONFIG.project 
 // Phone access (phone-wiring.mjs): a second listener on one private address, ONLY when config.json's remote block turns it on
 // prs: the Pull requests list the fog block shows (prlist-store.mjs), read from memory: the phone asks gh nothing itself
 startPhone({ getStatus, relay, run: claudeRun, sessions: liveSessions, transcriptFile, gh, alerts: () => predictRoute.alerts(), prs: () => prListRoute.list.snapshot().items })
+
+detectRoute.start() // other orchestrations: scanned now and every 10 seconds, before the fetch below can hold it up
 
 await fetchOrigin()
 setInterval(fetchOrigin, FETCH_EVERY_MS).unref()

@@ -31,7 +31,7 @@ test('the bar holds Home, Flows, Tickets and Agents, in rail order; every other 
   for (const v of R.bar()) assert.ok(R.linkFor(v), v)
   const more = plain(R.more())
   assert.deepEqual(more.map(g => g.label), ['Work', 'Agents', 'Quality', 'History'])
-  assert.deepEqual(more.map(g => g.entries.map(e => e.view)), [['script'], ['subagents', 'bank', 'routing'], ['qa', 'lessons', 'learn'], ['timeline', 'archive', 'glossary']])
+  assert.deepEqual(more.map(g => g.entries.map(e => e.view)), [['script'], ['subagents', 'bank', 'routing'], ['qa', 'lessons', 'learn', 'evaluation'], ['timeline', 'archive', 'glossary']])
 })
 
 test('bar, More and the foot together hold every page exactly once', () => {
@@ -149,4 +149,13 @@ test('under 720 px the toast stack sits above the bar, offset by the bar height 
   const html = read('index.html')
   assert.ok(html.indexOf('href="rail-more.css"') > html.indexOf('href="orchestration.css"'))
   assert.match(read('orchestration.css'), /\.nt-stack \{ position: fixed; right: 16px; bottom: 16px;/, 'wide windows keep their place')
+})
+
+// Regression (final review, 2026-12-01): the phone More button, lit while its sheet holds the current page, still
+// filled its icon with the old --surface-3; the rail's current icon wears the redesign's --accent-soft.
+test('the lit More button fills its icon like the rail current icon', () => {
+  const css = read('rail-more.css')
+  assert.match(css, /#railMore\.is-lit \.rail-icon \{ background: var\(--accent-soft\); \}/)
+  assert.doesNotMatch(css, /#railMore\.is-lit \.rail-icon \{[^}]*--surface-3/)
+  assert.match(read('shell.css'), /\.rail-item\[aria-current="page"\] \.rail-icon \{ background: var\(--accent-soft\); \}/)
 })

@@ -22,6 +22,8 @@
 // - ONE stand-up is written at a time (the server answers 409 for a second): while one runs, the other view cannot
 //   start one, and an archived one cannot be opened into the view being written.
 // - Events carry the run number they belong to; one from an older run is dropped, so a late delta never lands.
+// - The Covers line is the shown run s own window when it has one (a fallback run covers an earlier day than the
+//   plain window GET /api/standup/log sends), else that plain window.
 ;(() => {
   const MODES = ['daily', 'week']
   const KIND = { daily: 'Daily', week: 'This week' }
@@ -112,7 +114,8 @@
       canGenerate: !busy, canCopy: !mine && !!v.output.trim(), canRetry: !busy && !!v.error,
       error: mine ? '' : v.error, read: v.read, left: v.left,
       progress: mine ? (v.started ? 'Writing…' : 'Reading your work…') : '',
-      covers: s.windows[mode]?.label || '', made: made(mode, v),
+      // the shown run's own window first: a fallback run covers an earlier day than GET /log's plain window says
+      covers: v.window?.label || s.windows[mode]?.label || '', made: made(mode, v),
       button: v.output && v.source !== 'archive' ? 'Generate again' : 'Generate',
       hint: busy && !mine ? BUSY_HINT : '',
       empty: `Press Generate to write ${mode === 'daily' ? 'today’s stand-up' : 'this week’s progress'}. It starts empty every day.`,

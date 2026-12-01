@@ -1,4 +1,4 @@
-/* The pipeline scorecard above the Agents page diagram (score-strip.js, score-view.js). Quiet on purpose: neutral
+/* The pipeline scorecard on the Evaluation page (score-strip.js, score-view.js). Quiet on purpose: neutral
    ink for every number, hairlines, no gauges and no traffic-light colours, since a score is read, not alarmed at.
    Compact so the diagram keeps its room on a 900 px tall window; collapsed it is one line. Every colour is a
    styles.css token, so light and dark both follow. Class prefix psc- (pl- is shared with the command palette and
