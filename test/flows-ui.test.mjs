@@ -65,7 +65,7 @@ test('U1: a text ask gets the text field and Save; a derived story has ONE decis
 test('U1: Output answers through the same path as the Human review box (flows.js answer, which FlowsView exposes)', () => {
   const src = read('flows.js')
   assert.match(src, /:is\(\.fl-drawer, \.fl-stat, \.fl-out\) :is\(\[data-answer\]/)
-  assert.match(src, /answer: \(flowId, nodeId, value\) => answer\(flowId, nodeId, value\)/)
+  assert.match(src, /answer: \(flowId, nodeId, value, where\) => answer\(flowId, nodeId, value, undefined, where\)/)
   assert.doesNotMatch(src, /stripRows|stripHead/, 'the strip and its Also waiting head are gone')
 })
 

@@ -364,8 +364,9 @@
     if (b) {
       const flowId = b.closest('[data-flow]')?.dataset.flow
       b.disabled = true
-      await window.FlowsView?.answer(flowId, b.dataset.node, b.dataset.answer)
-      return refresh()
+      const ok = await window.FlowsView?.answer(flowId, b.dataset.node, b.dataset.answer, b.closest('.hr-acts'))
+      if (!ok) b.disabled = false // refused: the message is under the buttons, try again
+      return ok ? refresh() : undefined
     }
   })
   box.addEventListener('submit', async e => {
@@ -375,8 +376,8 @@
     e.stopPropagation()
     const value = new FormData(form).get('answer').trim()
     if (!value) return
-    await window.FlowsView?.answer(form.closest('[data-flow]')?.dataset.flow, form.dataset.text, value)
-    refresh()
+    const ok = await window.FlowsView?.answer(form.closest('[data-flow]')?.dataset.flow, form.dataset.text, value, form.closest('.hr-acts'))
+    if (ok) refresh() // refused: the text stays in the box, with the message under it
   })
   doc.addEventListener('click', e => {
     if (e.target.closest?.('[data-hr-show]')) {

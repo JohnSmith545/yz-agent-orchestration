@@ -115,14 +115,35 @@
     if (res.error) alert(res.error)
     return res.error ? null : res.j
   }
-  /** The ONE way an ask is answered on the page: here, in an opened flow, and in the Human review box. */
-  async function answer(flowId, nodeId, value, note) {
+  // Says why an answer was not saved, in plain words, under the controls that sent it (else a short alert).
+  function showAnswerProblem(where, raw) {
+    const msg = window.FlowBoard?.answerProblem ? window.FlowBoard.answerProblem(raw) : "This answer wasn't saved. Try again."
+    if (!where) return window.Notifier?.toast(esc(msg), { kind: 'decision' })
+    let p = where.querySelector(':scope > .fl-answer-error')
+    if (!p) {
+      p = document.createElement('p')
+      p.className = 'fl-answer-error'
+      p.setAttribute('role', 'alert')
+      where.appendChild(p)
+    }
+    p.textContent = msg
+  }
+  /**
+   * The ONE way an ask is answered on the page: here, in an opened flow, and in the Human review box. `where` is
+   * the element that holds the controls, for a refusal's message. Returns whether the answer was saved.
+   */
+  async function answer(flowId, nodeId, value, note, where = null) {
     const body = { node: nodeId, answer: value }
     if (note) body.note = note
-    if (!(await post(flowId, 'answer', body))) return
+    const res = await tryPost(flowId, 'answer', body)
+    if (res.error) {
+      showAnswerProblem(where, res.error)
+      return false
+    }
     if (board) load()
     window.HumanReview?.refresh()
     window.Notifier?.poll() // the bell and the tab title count the open asks now, not 15 s later
+    return true
   }
   async function deliver(flowId, nodeId) {
     const r = await post(flowId, 'deliver', { node: nodeId })
@@ -396,7 +417,7 @@
     if (!form) return
     e.preventDefault()
     const value = new FormData(form).get('answer').trim()
-    if (value && opened && !readonly(flowOf(opened.id))) answer(opened.id, form.dataset.text, value)
+    if (value && opened && !readonly(flowOf(opened.id))) answer(opened.id, form.dataset.text, value, undefined, form.parentElement)
   }
   function onBoardClick(e) {
     const t = e.target.closest('[data-ticket]')
@@ -435,8 +456,8 @@
     const b = e.target.closest(':is(.fl-drawer, .fl-stat, .fl-out) :is([data-answer], [data-reopen], [data-retry], [data-ask-chat])')
     if (!b) return
     const node = f.nodes.find(n => n.id === (b.dataset.node || b.dataset.reopen || b.dataset.retry || b.dataset.askChat))
-    if (b.dataset.answer) answer(f.id, node.id, b.dataset.answer, b.closest('.fl-drawer, .fl-stat, .fl-out').querySelector(`[data-note="${CSS.escape(node.id)}"]`)?.value.trim())
-    else if (b.dataset.reopen) answer(f.id, node.id, null)
+    if (b.dataset.answer) answer(f.id, node.id, b.dataset.answer, b.closest('.fl-drawer, .fl-stat, .fl-out').querySelector(`[data-note="${CSS.escape(node.id)}"]`)?.value.trim(), b.parentElement)
+    else if (b.dataset.reopen) answer(f.id, node.id, null, undefined, b.parentElement)
     else if (b.dataset.retry) deliver(f.id, node.id)
     else {
       // an ask goes with the reason it was asked (FlowDrawer.reason), so the chat starts from what the page shows
@@ -632,7 +653,7 @@
     gotoFlow,
     gotoHand,
     /** The ONE answer path for an ask, from anywhere (the Human review box, human-review.js): POST answer, then a reload. */
-    answer: (flowId, nodeId, value) => answer(flowId, nodeId, value),
+    answer: (flowId, nodeId, value, where) => answer(flowId, nodeId, value, undefined, where),
     /** Open a flow on its Explain tab from any page (the Agents page, the QA page's Explain in Flows). */
     explain: flowId => gotoFlow(flowId, null, 'explain'),
     get data() { return data },

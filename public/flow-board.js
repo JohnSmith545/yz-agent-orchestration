@@ -161,6 +161,15 @@
         ${otherAnswer(n, `${slot}:${f.id}:${n.id}:other`)}`
   }
 
+  // Plain words for an answer the server refused: never its raw wording, always what to do next.
+  function answerProblem(raw) {
+    const s = String(raw || '')
+    // only a server still on older code refuses a typed answer to a yes/no ask (the page never sends an empty one)
+    if (/answer must be/i.test(s)) return "This answer wasn't saved: the dashboard is still running older code. Restart Agent Orchestration, then send it again."
+    if (/failed to fetch|networkerror|load failed/i.test(s)) return "This answer wasn't saved: the dashboard server didn't respond. Check Agent Orchestration is running, then try again."
+    return "This answer wasn't saved. Try again, and if it keeps failing, restart Agent Orchestration."
+  }
+
   const BUTTON_MAX = 40 // the longest button label; the full meaning stays in its title
 
   /** A yes/no ask's two buttons, each named by what it means (an either-or question reads right), else Yes and No. */
@@ -178,5 +187,5 @@
   const otherAnswer = (n, key) =>
     `<form class="fl-text fl-other" data-text="${esc(n.id)}"><input name="answer" data-key="${esc(key)}" placeholder="Or write your own answer" required aria-label="Or write your own answer"><button type="submit">Save</button></form>`
 
-  window.FlowBoard = { card, small, acts, askControls, choiceButtons, otherAnswer, groups, storyLine, state, clip, fit, shown }
+  window.FlowBoard = { card, small, acts, askControls, choiceButtons, otherAnswer, answerProblem, groups, storyLine, state, clip, fit, shown }
 })()

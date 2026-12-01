@@ -174,7 +174,7 @@ test('a flow opened on the board says so in the address, and closing it takes th
 
 test('an answer refreshes the bell and the tab title at once, not one poll later (QA nit 4)', () => {
   const src = read('flows.js')
-  const body = /async function answer\(flowId, nodeId, value, note\) \{([\s\S]*?)\n  \}/.exec(src)?.[1] || ''
+  const body = /async function answer\(flowId, nodeId, value, note, where = null\) \{([\s\S]*?)\n  \}/.exec(src)?.[1] || ''
   assert.match(body, /window\.Notifier\?\.poll\(\)/)
   assert.match(read('notify.js'), /window\.Notifier = \{ poll,/)
 })
