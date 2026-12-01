@@ -256,7 +256,8 @@
   function raiseWait(w) {
     const open = () => window.Shell?.go(`#/agent/${enc(w.sessionId)}`)
     // the toast opens the session too: with the window in focus there is no desktop notification to click
-    window.Notifier?.toast(`<b>${esc(w.title)}</b> is waiting on you<br>${esc(w.reason)} <a class="link" href="#/agent/${enc(w.sessionId)}">Open</a>`, { kind: 'decision', sticky: true })
+    // one short line that leaves on its own; the session stays in Human review and on its card until it moves on
+    window.Notifier?.toast(`<b>${esc(w.title)}</b>: ${esc(w.reason)} <a class="link" href="#/agent/${enc(w.sessionId)}">Open</a>`, { kind: 'decision' })
     window.Notifier?.desktop(`${w.title} is waiting on you`, w.reason, open)
   }
 

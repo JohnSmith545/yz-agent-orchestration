@@ -70,9 +70,9 @@
 .nt-bell.on { color: var(--accent-text); }
 .nt-count { position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--bad); color: var(--accent-ink);
   font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; }
-.nt-stack { position: fixed; right: 16px; bottom: 16px; z-index: 80; display: grid; gap: 8px; width: min(380px, calc(100vw - 32px)); }
-.nt-toast { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; padding: 10px 12px; border-radius: var(--radius);
-  background: var(--surface); border: 1px solid var(--line-strong); border-left: 3px solid var(--accent); box-shadow: var(--shadow); font-size: 13px; color: var(--ink-2);
+.nt-stack { position: fixed; right: 16px; bottom: 16px; z-index: 80; display: grid; gap: 6px; width: min(320px, calc(100vw - 32px)); }
+.nt-toast { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; padding: 7px 10px; border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--line-strong); border-left: 3px solid var(--accent); box-shadow: var(--shadow); font-size: 12.5px; line-height: 1.4; color: var(--ink-2);
   animation: ntIn .2s ease-out; }
 .nt-toast.decision { border-left-color: var(--bad); }
 .nt-toast.agent { border-left-color: var(--ok); }
@@ -80,5 +80,7 @@
 .nt-toast b { color: var(--ink); }
 .nt-why { color: var(--muted); font-size: 12px; } /* why an ask is asked, under its question (notify.js) */
 .nt-actions { display: flex; gap: 10px; flex: none; }
+/* a pop-up shows at most two lines; the alerts panel keeps the whole text */
+.nt-stack .nt-text { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 @keyframes ntIn { from { transform: translateY(8px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .nt-toast { animation: none; } }

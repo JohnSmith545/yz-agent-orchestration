@@ -355,6 +355,8 @@
   }
 
   // ─── toasts: each one also goes into the history ───
+  const TOASTS_SHOWN = 2 // pop-ups on screen at once; the alerts panel keeps every one
+  const TOAST_MS = 8_000 // how long a pop-up stays; only a failed delivery and a reminder wait to be dismissed
   const stack = document.createElement('div')
   stack.className = 'nt-stack'
   stack.setAttribute('role', 'status')
@@ -364,11 +366,11 @@
    * `html` is already escaped; `action` is the plain { label, kind, flowId, nodeId } runAction knows.
    * `keep: false` leaves it out of the history (the per-load summary: the asks it counts are already there).
    */
-  /** One toast; returns its element. `onDismiss` runs when the user presses its ✕ (phone-notice.js keeps that per browser). */
-  function toast(html, { kind = 'info', action, sticky = false, keep = true, onDismiss = null } = {}) {
+  /** One toast; returns its element. `onDismiss` runs when the user presses its ✕ (phone-notice.js keeps that per browser). `full` is the longer text the alerts panel keeps (the question's why); the toast itself stays one short line. */
+  function toast(html, { kind = 'info', action, sticky = false, keep = true, onDismiss = null, full = '' } = {}) {
     const a = KINDS.includes(action?.kind) ? JSON.parse(JSON.stringify(action)) : null
     if (keep) {
-      saveHistory(raw, history(loadHistory(raw), { at: new Date().toISOString(), html, action: a }))
+      saveHistory(raw, history(loadHistory(raw), { at: new Date().toISOString(), html: full || html, action: a }))
       renderPanel()
     }
     const el = document.createElement('div')
@@ -377,8 +379,12 @@
     el.querySelector('.nt-x').addEventListener('click', () => { el.remove(); onDismiss?.() })
     if (a) el.querySelector('.nt-go').addEventListener('click', () => { el.remove(); runAction(a) })
     stack.appendChild(el)
-    while (stack.children.length > 4) stack.firstChild.remove()
-    if (!sticky) setTimeout(() => el.remove(), 12_000)
+    while (stack.children.length > TOASTS_SHOWN) stack.firstChild.remove()
+    if (sticky) return el
+    // it leaves on its own, but never while the pointer is on it (reading it, or reaching for its button)
+    let timer = setTimeout(() => el.remove(), TOAST_MS)
+    el.addEventListener('mouseenter', () => clearTimeout(timer))
+    el.addEventListener('mouseleave', () => { timer = setTimeout(() => el.remove(), TOAST_MS) })
     return el
   }
   function desktop(title, body, onClick) {
@@ -395,7 +401,7 @@
     switch (a.type) {
       case 'summary': {
         const open = act('Open', 'open')
-        toast(`<b>${esc(a.text)}</b>`, { kind: 'decision', action: open, sticky: true, keep: false })
+        toast(`<b>${esc(a.text)}</b>`, { kind: 'decision', action: open, keep: false })
         if (a.desktop) desktop(`${plural(a.count, 'ask')} waiting`, 'Open Human review on the Agents page to answer them.', go(open))
         break
       }
@@ -404,13 +410,17 @@
         // a `decide` flow is titled by its question: say it once
         // why it is asked goes under the question: in the toast, its line in the alerts panel, and the desktop alert
         const why = a.why ? `<br><span class="nt-why">Why? ${esc(a.why)}</span>` : ''
-        toast(`<b>Waiting on you</b> · ${esc(a.title)}${a.body !== a.title ? `<br>${esc(a.body)}` : ''}${why}${from}`, { kind: 'decision', action: answer, sticky: true })
+        // the pop-up is one short line (who asks what); the panel keeps the flow, the why and who it is from
+        toast(`<b>${esc(a.agent)}</b> asks: ${esc(a.body || a.title)}`, {
+          kind: 'decision', action: answer,
+          full: `<b>Waiting on you</b> · ${esc(a.title)}${a.body !== a.title ? `<br>${esc(a.body)}` : ''}${why}${from}`,
+        })
         desktop(a.text, a.why ? `${a.body}\nWhy? ${a.why}` : a.body, go(answer))
         break
       }
       case 'blocked':
       case 'done':
-        toast(`<b>${esc(a.agent)}</b>: ${esc(a.title)} is ${a.type}`, { kind: a.type === 'blocked' ? 'decision' : 'agent', action: act('Open', 'open', a.flowId), sticky: a.type === 'blocked' })
+        toast(`<b>${esc(a.agent)}</b>: ${esc(a.title)} is ${a.type}`, { kind: a.type === 'blocked' ? 'decision' : 'agent', action: act('Open', 'open', a.flowId) })
         desktop(a.text, 'Open the flow on the Flows page.', go(act('Open', 'open', a.flowId)))
         break
       case 'proof':
